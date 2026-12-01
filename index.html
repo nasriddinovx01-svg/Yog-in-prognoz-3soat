@@ -56,7 +56,7 @@ canvas{width:100%;display:block}
 .mt i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
 .leaflet-popup-content{font-size:15px;line-height:1.45}
 </style></head><body>
-<header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · 2 model · 3 soatlik qadam</div></div></header>
+<header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · 4 model · 3 soatlik qadam</div></div></header>
 <div class="btns">
  <button id="loc">📍 LOKATSIYANI ANIQLASH</button>
  <select id="sel"><option value="">Yoki hududni tanlang…</option></select>
@@ -84,12 +84,11 @@ canvas{width:100%;display:block}
  <table class="mt" id="mt"></table>
 </div>
 <div class="mu" id="status" style="padding:6px 14px 0"></div>
-<div class="mu" style="padding:6px 14px 24px">Yog‘in 3 soatlik yig‘indi (mm). Xarita 19×37 to‘rda diskret sinflar bilan ko‘rsatiladi; silliq gradient ishlatilmaydi, aniq nuqta uchun xaritani bosing. Modellar: ECMWF IFS va DWD ICON. Ma’lumot: Open-Meteo.com (CC BY 4.0). Toshkent vaqti (UTC+5). © @kuzatuv_meteo</div>
+<div class="mu" style="padding:6px 14px 24px">Yog‘in 3 soatlik yig‘indi (mm). Xarita 19×37 to‘rda diskret sinflar bilan ko‘rsatiladi; silliq gradient ishlatilmaydi, aniq nuqta uchun xaritani bosing. Modellar: ECMWF IFS, ECMWF AIFS, DWD ICON, NOAA GFS. Ma’lumot: Open-Meteo.com (CC BY 4.0). Toshkent vaqti (UTC+5). © @kuzatuv_meteo</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // ================= SOZLAMALAR =================
 // Avval pullik (kalitli) manzil, ishlamasa bepul manzilga o‘tadi
-let ENDPOINTS=['https://api.open-meteo.com/v1/forecast'];
 // [model kodi, nomi, chiziq rangi]. Ishlamaydigan model avtomatik tashlab ketiladi.
 const MODELS=[
  ['ecmwf_ifs025','ECMWF IFS','#4cc3ff'],
@@ -101,7 +100,7 @@ const BOUNDS=[[36.99679506289477,55.998613833203024],[45.596891962756125,73.0010
 const LAT0=BOUNDS[0][0],LAT1=BOUNDS[1][0],LON0=BOUNDS[0][1],LON1=BOUNDS[1][1];
 const R=19,C=37,NP=R*C;      // 13×25 = 325 nuqta (~0.72°): sifat va limit o‘rtasida muvozanat
 const NF=24;                  // 40 kadr × 3 soat = 5 kun
-const MISS=65535,OP=0.95,CK='mm_prec_v6';
+const MISS=65535,OP=0.95,CK='mm_prec_v7';
 const CITIES={"Nukus":[42.46,59.61],"Urganch":[41.55,60.64],"Zarafshon":[41.57,64.20],"Toshkent":[41.30,69.24],"Guliston":[40.49,68.78],"Qo'qon":[40.53,70.94],"Samarqand":[39.65,66.96],"Shahrisabz":[39.06,66.83],"Qarshi":[38.86,65.79],"Termiz":[37.22,67.28]};
 const PROV=[["Qoraqalpog‘iston R.",43.4,59.6,5],["Xorazm",41.4,60.8,6],["Navoiy",41.5,64.6,6],["Buxoro",40.0,63.8,6],["Qashqadaryo",38.8,66.0,6],["Surxondaryo",37.9,67.6,6],["Samarqand",39.7,66.8,6],["Jizzax",40.2,67.9,6],["Sirdaryo",40.5,68.7,7],["Toshkent v.",41.3,69.9,7],["Namangan",41.0,71.5,7],["Andijon",40.75,72.3,7],["Farg‘ona",40.4,71.6,7]];
 
@@ -137,65 +136,15 @@ function slots(now){const d=new Date(now),day=Date.UTC(d.getUTCFullYear(),d.getU
 const lastSlot=n=>{const s=slots(n).filter(x=>x<=n);return s[s.length-1]};
 const nextSlot=n=>slots(n).find(x=>x>n);
 
-// ================= API =================
-function buildURL(base,lats,lons,models){
- const p=new URLSearchParams({latitude:lats.join(','),longitude:lons.join(','),hourly:'precipitation',models:models.join(','),forecast_days:'4',timezone:'Asia/Tashkent',precipitation_unit:'mm'});
-  return base+'?'+p}
-async function req(lats,lons,models){
- let last;
- for(const base of ENDPOINTS.slice()){
-  for(let a=0;a<3;a++){
-   try{
-    const r=await fetch(buildURL(base,lats,lons,models));
-    if(r.ok){ENDPOINTS=[base].concat(ENDPOINTS.filter(x=>x!==base));return await r.json()}
-    last=new Error('HTTP '+r.status);
-    if(r.status===429||r.status>=500){await sleep(1500*(a+1));continue}
-    break;
-   }catch(e){last=e;await sleep(800*(a+1))}
-  }
- }
- throw last||new Error('Tarmoq xatosi')}
-const hasData=(h,m,single)=>{const a=h&&h[single?'precipitation':'precipitation_'+m];return !!a&&a.some(v=>v!=null)};
-async function pickModels(){
- const c=lsGet('mm_models_v5');if(c&&Date.now()-c.t<7*864e5&&c.m.length)return c.m;
- const ids=MODELS.map(m=>m[0]);let ok=[];
- try{const j=await req([41.3],[69.24],ids);const h=(Array.isArray(j)?j[0]:j).hourly;ok=ids.filter(m=>hasData(h,m,false));if(!ok.length)throw 0}
- catch(e){const res=await Promise.all(ids.map(async m=>{try{const j=await req([41.3],[69.24],[m]);return hasData((Array.isArray(j)?j[0]:j).hourly,m,true)?m:null}catch(_){return null}}));ok=res.filter(Boolean)}
- if(!ok.length)throw new Error('Birorta model ma’lumot bermadi');
- lsSet('mm_models_v5',{t:Date.now(),m:ok});return ok}
-function gridPts(){const la=[],lo=[];for(let r=0;r<R;r++)for(let c=0;c<C;c++){la.push(+(LAT0+r*(LAT1-LAT0)/(R-1)).toFixed(3));lo.push(+(LON0+c*(LON1-LON0)/(C-1)).toFixed(3))}return{la,lo}}
-async function fetchAll(ids,onP){
- const g=gridPts(),M=ids.length,out=ids.map(()=>new Uint16Array(NP*NF)),
- rain=ids.map(()=>new Uint16Array(NP*NF)),snow=ids.map(()=>new Uint16Array(NP*NF)),B=35;let t0=null;
- for(let s=0;s<NP;s+=B){
-  const idx=[];for(let i=s;i<Math.min(NP,s+B);i++)idx.push(i);
-  const j=await req(idx.map(i=>g.la[i]),idx.map(i=>g.lo[i]),ids);
-  const arr=Array.isArray(j)?j:[j];
-  if(arr.length!==idx.length)throw new Error('Javob nuqtalari soni mos emas');
-  arr.forEach((o,n)=>{const h=o.hourly;if(!t0)t0=h.time[0];const p=idx[n];
-   ids.forEach((m,mi)=>{const a=h[M===1?'precipitation':'precipitation_'+m];
-    for(let k=0;k<NF;k++){let sum=0,cnt=0;
-     if(a)for(let q=1;q<=3;q++){const v=a[3*k+q];if(v!=null){sum+=v;cnt++}}
-     out[mi][p*NF+k]=cnt<3?MISS:Math.min(MISS-1,Math.round(sum*100))}})});
-  onP(Math.min(NP,s+B),NP);await sleep(3000)}
- return{t0,data:out,rain,snow}}
-
 // ================= MA’LUMOT =================
 let D=null,lastTry=0,loading=false;
 async function ensureData(force){
- const now=Date.now(),slot=lastSlot(now);lastTry=now;
- const c=lsGet(CK);
- if(!force&&c&&c.slot===slot&&c.R===R&&c.C===C&&c.NF===NF){setD(c,false);return}
- try{
-  setLd('Modellar tekshirilmoqda…');
-  const ids=await pickModels();
-  const res=await fetchAll(ids,(i,n)=>setLd('Prognoz yuklanmoqda: '+i+' / '+n+' nuqta'));
-  const obj={slot,t0:res.t0,ids,R,C,NF,saved:now,d:res.data.map(u16b64),r:res.rain.map(u16b64),s:res.snow.map(u16b64)};
-  lsSet(CK,obj);setD(obj,false);
- }catch(e){
-  console.error(e);
-  if(c&&c.d){setD(c,true);return}
-  throw e}}
+ const now=Date.now();lastTry=now;
+ const c=lsGet(CK);let j=null;
+ try{const r=await fetch('data.json?v='+Math.floor(now/6e5),{cache:'no-cache'});if(r.ok)j=await r.json()}catch(e){console.error(e)}
+ if(j&&j.d&&j.R===R&&j.C===C&&j.NF===NF){if(!c||c.saved!==j.saved)lsSet(CK,j);setD(j,now-j.saved>30*36e5);return}
+ if(c&&c.d&&c.R===R&&c.C===C&&c.NF===NF){setD(c,true);return}
+ throw new Error('data.json yuklanmadi')}
 function setD(c,stale){
  const data=[],rain=[],snow=[],names=[],colors=[],ids=[];
  c.ids.forEach((id,i)=>{const u=b64u16(c.d[i]);let any=false;for(let j=0;j<u.length;j++)if(u[j]!==MISS){any=true;break}
