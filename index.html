@@ -56,7 +56,7 @@ canvas{width:100%;display:block}
 .mt i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
 .leaflet-popup-content{font-size:15px;line-height:1.45}
 </style></head><body>
-<header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · multimodel · 3 soatlik qadam</div></div></header>
+<header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · 4 model · 3 soatlik qadam</div></div></header>
 <div class="btns">
  <button id="loc">📍 LOKATSIYANI ANIQLASH</button>
  <select id="sel"><option value="">Yoki hududni tanlang…</option></select>
@@ -84,32 +84,26 @@ canvas{width:100%;display:block}
  <table class="mt" id="mt"></table>
 </div>
 <div class="mu" id="status" style="padding:6px 14px 0"></div>
-<div class="mu" style="padding:6px 14px 24px">Yog‘in 3 soatlik yig‘indi (mm). Xarita 19×37 to‘rda diskret sinflar bilan ko‘rsatiladi; silliq gradient ishlatilmaydi, aniq nuqta uchun xaritani bosing. Modellar: ECMWF IFS/AIFS, NOAA GFS, DWD ICON, GEM, ARPEGE, UK Met Office, JMA, CMA. Ma’lumot: Open-Meteo.com (CC BY 4.0). Toshkent vaqti (UTC+5). © @kuzatuv_meteo</div>
+<div class="mu" style="padding:6px 14px 24px">Yog‘in 3 soatlik yig‘indi (mm). Xarita 13×25 to‘rda diskret sinflar bilan ko‘rsatiladi; silliq gradient ishlatilmaydi, aniq nuqta uchun xaritani bosing. Modellar: ECMWF IFS, ECMWF AIFS, DWD ICON, NOAA GFS. Ma’lumot: Open-Meteo.com (CC BY 4.0). Toshkent vaqti (UTC+5). © @kuzatuv_meteo</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // ================= SOZLAMALAR =================
-const API_KEY='7b29bbd6342f51a624b7505b9eb4185d';
 // Avval pullik (kalitli) manzil, ishlamasa bepul manzilga o‘tadi
-let ENDPOINTS=['https://customer-api.open-meteo.com/v1/forecast','https://api.open-meteo.com/v1/forecast'];
+let ENDPOINTS=['https://api.open-meteo.com/v1/forecast'];
 // [model kodi, nomi, chiziq rangi]. Ishlamaydigan model avtomatik tashlab ketiladi.
 const MODELS=[
  ['ecmwf_ifs025','ECMWF IFS','#4cc3ff'],
  ['ecmwf_aifs025_single','ECMWF AIFS','#8aa4ff'],
- ['gfs_global','NOAA GFS','#ff9f43'],
  ['icon_global','DWD ICON','#2ed3a0'],
- ['gem_global','GEM (Kanada)','#ff6b81'],
- ['meteofrance_arpege_world','ARPEGE','#c58cff'],
- ['ukmo_global_deterministic_10km','UK Met Office','#ffd166'],
- ['jma_gsm','JMA','#9be564'],
- ['cma_grapes_global','CMA','#ff8fd0']];
+ ['gfs_global','NOAA GFS','#ff9f43']];
 // Barcha modellar yangilanib bo‘lgan qulay vaqtlar (UTC): 09:30 va 21:30 = Toshkent 14:30 va 02:30
 // (00z va 12z yugurishlari; eng kech model UKMO/ECMWF ~7–8 soatda tayyor bo‘ladi)
 const UPD_UTC=[9.5,21.5];
 const BOUNDS=[[36.99679506289477,55.998613833203024],[45.596891962756125,73.00102100883107]];
 const LAT0=BOUNDS[0][0],LAT1=BOUNDS[1][0],LON0=BOUNDS[0][1],LON1=BOUNDS[1][1];
-const R=19,C=37,NP=R*C;      // 13×25 = 325 nuqta (~0.72°): sifat va limit o‘rtasida muvozanat
+const R=13,C=25,NP=R*C;      // 13×25 = 325 nuqta (~0.72°): sifat va limit o‘rtasida muvozanat
 const NF=24;                  // 40 kadr × 3 soat = 5 kun
-const MISS=65535,OP=0.95,CK='mm_prec_v4';
+const MISS=65535,OP=0.95,CK='mm_prec_v5';
 const CITIES={"Nukus":[42.46,59.61],"Urganch":[41.55,60.64],"Zarafshon":[41.57,64.20],"Toshkent":[41.30,69.24],"Guliston":[40.49,68.78],"Qo'qon":[40.53,70.94],"Samarqand":[39.65,66.96],"Shahrisabz":[39.06,66.83],"Qarshi":[38.86,65.79],"Termiz":[37.22,67.28]};
 const PROV=[["Qoraqalpog‘iston R.",43.4,59.6,5],["Xorazm",41.4,60.8,6],["Navoiy",41.5,64.6,6],["Buxoro",40.0,63.8,6],["Qashqadaryo",38.8,66.0,6],["Surxondaryo",37.9,67.6,6],["Samarqand",39.7,66.8,6],["Jizzax",40.2,67.9,6],["Sirdaryo",40.5,68.7,7],["Toshkent v.",41.3,69.9,7],["Namangan",41.0,71.5,7],["Andijon",40.75,72.3,7],["Farg‘ona",40.4,71.6,7]];
 
@@ -147,9 +141,8 @@ const nextSlot=n=>slots(n).find(x=>x>n);
 
 // ================= API =================
 function buildURL(base,lats,lons,models){
- const p=new URLSearchParams({latitude:lats.join(','),longitude:lons.join(','),hourly:'precipitation,rain,showers,snowfall',models:models.join(','),forecast_days:'4',timezone:'Asia/Tashkent',precipitation_unit:'mm'});
- if(base.includes('customer'))p.set('apikey',API_KEY);
- return base+'?'+p}
+ const p=new URLSearchParams({latitude:lats.join(','),longitude:lons.join(','),hourly:'precipitation',models:models.join(','),forecast_days:'4',timezone:'Asia/Tashkent',precipitation_unit:'mm'});
+  return base+'?'+p}
 async function req(lats,lons,models){
  let last;
  for(const base of ENDPOINTS.slice()){
@@ -166,16 +159,16 @@ async function req(lats,lons,models){
  throw last||new Error('Tarmoq xatosi')}
 const hasData=(h,m,single)=>{const a=h&&h[single?'precipitation':'precipitation_'+m];return !!a&&a.some(v=>v!=null)};
 async function pickModels(){
- const c=lsGet('mm_models_v3');if(c&&Date.now()-c.t<7*864e5&&c.m.length)return c.m;
+ const c=lsGet('mm_models_v4');if(c&&Date.now()-c.t<7*864e5&&c.m.length)return c.m;
  const ids=MODELS.map(m=>m[0]);let ok=[];
  try{const j=await req([41.3],[69.24],ids);const h=(Array.isArray(j)?j[0]:j).hourly;ok=ids.filter(m=>hasData(h,m,false));if(!ok.length)throw 0}
  catch(e){const res=await Promise.all(ids.map(async m=>{try{const j=await req([41.3],[69.24],[m]);return hasData((Array.isArray(j)?j[0]:j).hourly,m,true)?m:null}catch(_){return null}}));ok=res.filter(Boolean)}
  if(!ok.length)throw new Error('Birorta model ma’lumot bermadi');
- lsSet('mm_models_v3',{t:Date.now(),m:ok});return ok}
+ lsSet('mm_models_v4',{t:Date.now(),m:ok});return ok}
 function gridPts(){const la=[],lo=[];for(let r=0;r<R;r++)for(let c=0;c<C;c++){la.push(+(LAT0+r*(LAT1-LAT0)/(R-1)).toFixed(3));lo.push(+(LON0+c*(LON1-LON0)/(C-1)).toFixed(3))}return{la,lo}}
 async function fetchAll(ids,onP){
  const g=gridPts(),M=ids.length,out=ids.map(()=>new Uint16Array(NP*NF)),
- rain=ids.map(()=>new Uint16Array(NP*NF)),snow=ids.map(()=>new Uint16Array(NP*NF)),B=40;let t0=null;
+ rain=ids.map(()=>new Uint16Array(NP*NF)),snow=ids.map(()=>new Uint16Array(NP*NF)),B=25;let t0=null;
  for(let s=0;s<NP;s+=B){
   const idx=[];for(let i=s;i<Math.min(NP,s+B);i++)idx.push(i);
   const j=await req(idx.map(i=>g.la[i]),idx.map(i=>g.lo[i]),ids);
@@ -186,7 +179,7 @@ async function fetchAll(ids,onP){
     for(let k=0;k<NF;k++){let sum=0,cnt=0;
      if(a)for(let q=1;q<=3;q++){const v=a[3*k+q];if(v!=null){sum+=v;cnt++}}
      out[mi][p*NF+k]=cnt<3?MISS:Math.min(MISS-1,Math.round(sum*100))}})});
-  onP(Math.min(NP,s+B),NP);await sleep(120)}
+  onP(Math.min(NP,s+B),NP);await sleep(500)}
  return{t0,data:out,rain,snow}}
 
 // ================= MA’LUMOT =================
@@ -413,6 +406,7 @@ function draw(){
  x.strokeStyle='#ff5a5a';x.lineWidth=1.5;x.beginPath();x.moveTo(X(cur),T);x.lineTo(X(cur),h-B);x.stroke()}
 
 // ================= BOSHQARUV =================
+{const s=$('mode');[['mean','Modellar o‘rtachasi'],['median','Median (barqaror baho)'],['max','Maksimum (eng nam variant)'],['agree','Model kelishuvi, %']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)})}
 for(const n in CITIES){const o=document.createElement('option');o.value=n;o.textContent=n;$('sel').appendChild(o)}
 $('sel').onchange=e=>{const c=CITIES[e.target.value];if(c)setPoint(c[0],c[1],e.target.value,true)};
 $('sl').oninput=e=>{stop();show(+e.target.value);clearTimeout(resume);resume=setTimeout(start,6000)};
