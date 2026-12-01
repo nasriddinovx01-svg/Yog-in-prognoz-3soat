@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="uz"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Meteo Map Uzbekistan — 5 kunlik yog‘in prognozi (multimodel)</title>
+<title>Meteo Map Uzbekistan — 3 kunlik yog‘in prognozi (multimodel)</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--bg:#0f2036;--card:#16304f;--tx:#eaf2fb;--mu:#9db3ca;--ac:#7cc0ff}
 *{box-sizing:border-box}body{margin:0;font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
 [hidden]{display:none!important}
 header{display:flex;gap:12px;align-items:center;padding:14px 14px 6px}
-header img{width:58px;height:58px}
+header img{width:58px;height:58px;object-fit:contain;flex:none;background:#ffffff12;border:1px solid #ffffff25;border-radius:12px;padding:5px}
 h1{font-size:1.3rem;margin:0;letter-spacing:.3px}
 .sub{color:var(--mu);font-size:.9rem}
 .btns{padding:6px 14px;display:grid;gap:8px}
@@ -56,7 +56,7 @@ canvas{width:100%;display:block}
 .mt i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
 .leaflet-popup-content{font-size:15px;line-height:1.45}
 </style></head><body>
-<header><img src="logo.png" alt="" onerror="this.style.display='none'"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">5 kunlik yog‘in prognozi · multimodel · 3 soatlik qadam</div></div></header>
+<header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · multimodel · 3 soatlik qadam</div></div></header>
 <div class="btns">
  <button id="loc">📍 LOKATSIYANI ANIQLASH</button>
  <select id="sel"><option value="">Yoki hududni tanlang…</option></select>
@@ -84,7 +84,7 @@ canvas{width:100%;display:block}
  <table class="mt" id="mt"></table>
 </div>
 <div class="mu" id="status" style="padding:6px 14px 0"></div>
-<div class="mu" style="padding:6px 14px 24px">Yog‘in 3 soatlik yig‘indi (mm). Xarita ~0.7° to‘r nuqtalaridan silliq interpolyatsiya qilingan, aniq nuqta uchun xaritani bosing. Modellar: ECMWF IFS/AIFS, NOAA GFS, DWD ICON, GEM, ARPEGE, UK Met Office, JMA, CMA. Ma’lumot: Open-Meteo.com (CC BY 4.0). Toshkent vaqti (UTC+5). © @kuzatuv_meteo</div>
+<div class="mu" style="padding:6px 14px 24px">Yog‘in 3 soatlik yig‘indi (mm). Xarita 19×37 to‘rda diskret sinflar bilan ko‘rsatiladi; silliq gradient ishlatilmaydi, aniq nuqta uchun xaritani bosing. Modellar: ECMWF IFS/AIFS, NOAA GFS, DWD ICON, GEM, ARPEGE, UK Met Office, JMA, CMA. Ma’lumot: Open-Meteo.com (CC BY 4.0). Toshkent vaqti (UTC+5). © @kuzatuv_meteo</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // ================= SOZLAMALAR =================
@@ -107,21 +107,22 @@ const MODELS=[
 const UPD_UTC=[9.5,21.5];
 const BOUNDS=[[36.99679506289477,55.998613833203024],[45.596891962756125,73.00102100883107]];
 const LAT0=BOUNDS[0][0],LAT1=BOUNDS[1][0],LON0=BOUNDS[0][1],LON1=BOUNDS[1][1];
-const R=13,C=25,NP=R*C;      // 13×25 = 325 nuqta (~0.72°): sifat va limit o‘rtasida muvozanat
-const NF=40;                  // 40 kadr × 3 soat = 5 kun
-const MISS=65535,OP=0.95,CK='mm_prec_v3';
+const R=19,C=37,NP=R*C;      // 13×25 = 325 nuqta (~0.72°): sifat va limit o‘rtasida muvozanat
+const NF=24;                  // 40 kadr × 3 soat = 5 kun
+const MISS=65535,OP=0.95,CK='mm_prec_v4';
 const CITIES={"Nukus":[42.46,59.61],"Urganch":[41.55,60.64],"Zarafshon":[41.57,64.20],"Toshkent":[41.30,69.24],"Guliston":[40.49,68.78],"Qo'qon":[40.53,70.94],"Samarqand":[39.65,66.96],"Shahrisabz":[39.06,66.83],"Qarshi":[38.86,65.79],"Termiz":[37.22,67.28]};
 const PROV=[["Qoraqalpog‘iston R.",43.4,59.6,5],["Xorazm",41.4,60.8,6],["Navoiy",41.5,64.6,6],["Buxoro",40.0,63.8,6],["Qashqadaryo",38.8,66.0,6],["Surxondaryo",37.9,67.6,6],["Samarqand",39.7,66.8,6],["Jizzax",40.2,67.9,6],["Sirdaryo",40.5,68.7,7],["Toshkent v.",41.3,69.9,7],["Namangan",41.0,71.5,7],["Andijon",40.75,72.3,7],["Farg‘ona",40.4,71.6,7]];
 
 // ================= PREMIUM YOG‘IN SHKALASI (mm / 3 soat) =================
 // [qiymat, R, G, B, alfa]
-const STOPS_P=[[0,200,236,252,0],[0.1,200,236,252,70],[0.3,150,214,246,120],[0.6,100,188,242,155],[1,56,154,234,180],[2,34,114,216,195],[3.5,24,160,190,200],[6,52,190,128,205],[10,150,212,72,210],[15,246,214,58,215],[22,248,150,44,220],[32,232,78,58,225],[50,196,40,124,230],[75,130,42,166,235],[100,78,24,120,240]];
+const STOPS_P=[[0,0,0,0,0],[0.1,38,130,230,235],[0.5,15,92,205,240],[1,0,190,235,245],[2,0,115,190,248],[4,255,220,0,250],[7,255,135,0,252],[10,235,45,35,255],[15,190,0,95,255],[20,105,0,145,255]];
+const STOPS_S=[[0,0,0,0,0],[0.1,116,70,190,235],[0.5,145,95,220,240],[1,180,145,245,245],[2,215,205,255,250],[4,225,250,205,252],[7,190,235,165,255],[10,140,210,130,255],[15,95,175,115,255],[20,55,130,100,255]];
 const STOPS_A=[[0,196,181,255,0],[10,196,181,255,60],[34,160,130,245,130],[60,120,85,225,175],[84,86,45,190,205],[100,60,20,150,225]];
 function mkLUT(st,vmax,k){const n=Math.round(vmax*k)+1,L=new Uint8ClampedArray(n*4);let j=0;
  for(let i=0;i<n;i++){const v=i/k;while(j<st.length-2&&v>st[j+1][0])j++;const a=st[j],b=st[j+1],t=Math.max(0,Math.min(1,(v-a[0])/(b[0]-a[0])));
   for(let c=0;c<4;c++)L[i*4+c]=a[c+1]+(b[c+1]-a[c+1])*t}
  return{L,k,n}}
-const SC_P=mkLUT(STOPS_P,100,50),SC_A=mkLUT(STOPS_A,100,10);
+const SC_P=mkLUT(STOPS_P,20,10),SC_S=mkLUT(STOPS_S,20,10),SC_A=mkLUT(STOPS_A,100,10);
 
 // ================= YORDAMCHILAR =================
 const $=id=>document.getElementById(id);
@@ -146,7 +147,7 @@ const nextSlot=n=>slots(n).find(x=>x>n);
 
 // ================= API =================
 function buildURL(base,lats,lons,models){
- const p=new URLSearchParams({latitude:lats.join(','),longitude:lons.join(','),hourly:'precipitation',models:models.join(','),forecast_days:'6',timezone:'Asia/Tashkent',precipitation_unit:'mm'});
+ const p=new URLSearchParams({latitude:lats.join(','),longitude:lons.join(','),hourly:'precipitation,rain,showers,snowfall',models:models.join(','),forecast_days:'4',timezone:'Asia/Tashkent',precipitation_unit:'mm'});
  if(base.includes('customer'))p.set('apikey',API_KEY);
  return base+'?'+p}
 async function req(lats,lons,models){
@@ -173,7 +174,8 @@ async function pickModels(){
  lsSet('mm_models_v3',{t:Date.now(),m:ok});return ok}
 function gridPts(){const la=[],lo=[];for(let r=0;r<R;r++)for(let c=0;c<C;c++){la.push(+(LAT0+r*(LAT1-LAT0)/(R-1)).toFixed(3));lo.push(+(LON0+c*(LON1-LON0)/(C-1)).toFixed(3))}return{la,lo}}
 async function fetchAll(ids,onP){
- const g=gridPts(),M=ids.length,out=ids.map(()=>new Uint16Array(NP*NF)),B=40;let t0=null;
+ const g=gridPts(),M=ids.length,out=ids.map(()=>new Uint16Array(NP*NF)),
+ rain=ids.map(()=>new Uint16Array(NP*NF)),snow=ids.map(()=>new Uint16Array(NP*NF)),B=40;let t0=null;
  for(let s=0;s<NP;s+=B){
   const idx=[];for(let i=s;i<Math.min(NP,s+B);i++)idx.push(i);
   const j=await req(idx.map(i=>g.la[i]),idx.map(i=>g.lo[i]),ids);
@@ -185,7 +187,7 @@ async function fetchAll(ids,onP){
      if(a)for(let q=1;q<=3;q++){const v=a[3*k+q];if(v!=null){sum+=v;cnt++}}
      out[mi][p*NF+k]=cnt<3?MISS:Math.min(MISS-1,Math.round(sum*100))}})});
   onP(Math.min(NP,s+B),NP);await sleep(120)}
- return{t0,data:out}}
+ return{t0,data:out,rain,snow}}
 
 // ================= MA’LUMOT =================
 let D=null,lastTry=0,loading=false;
@@ -197,18 +199,18 @@ async function ensureData(force){
   setLd('Modellar tekshirilmoqda…');
   const ids=await pickModels();
   const res=await fetchAll(ids,(i,n)=>setLd('Prognoz yuklanmoqda: '+i+' / '+n+' nuqta'));
-  const obj={slot,t0:res.t0,ids,R,C,NF,saved:now,d:res.data.map(u16b64)};
+  const obj={slot,t0:res.t0,ids,R,C,NF,saved:now,d:res.data.map(u16b64),r:res.rain.map(u16b64),s:res.snow.map(u16b64)};
   lsSet(CK,obj);setD(obj,false);
  }catch(e){
   console.error(e);
   if(c&&c.d){setD(c,true);return}
   throw e}}
 function setD(c,stale){
- const data=[],names=[],colors=[],ids=[];
+ const data=[],rain=[],snow=[],names=[],colors=[],ids=[];
  c.ids.forEach((id,i)=>{const u=b64u16(c.d[i]);let any=false;for(let j=0;j<u.length;j++)if(u[j]!==MISS){any=true;break}
-  if(!any)return;const m=MODELS.find(x=>x[0]===id);data.push(u);ids.push(id);names.push(m?m[1]:id);colors.push(m?m[2]:'#fff')});
+  if(!any)return;const m=MODELS.find(x=>x[0]===id);data.push(u);if(c.r&&c.s){rain.push(b64u16(c.r[i]));snow.push(b64u16(c.s[i]))}ids.push(id);names.push(m?m[1]:id);colors.push(m?m[2]:'#fff')});
  if(!data.length)throw new Error('Ma’lumot bo‘sh');
- D={t0:c.t0,data,names,colors,ids,NF,slot:c.slot,saved:c.saved,stale}}
+ D={t0:c.t0,data,rain,snow,names,colors,ids,NF,slot:c.slot,saved:c.saved,stale}}
 const base0=()=>{const m=/^(\d+)-(\d+)-(\d+)/.exec(D.t0);return Date.UTC(+m[1],+m[2]-1,+m[3])};
 const fr=k=>new Date(base0()+k*3*36e5);
 function label(k){const a=fr(k),b=fr(k+1);return a.getUTCDate()+'-'+MON[a.getUTCMonth()]+', '+DAYS[a.getUTCDay()]+', '+p2(a.getUTCHours())+':00–'+p2(b.getUTCHours())+':00'}
@@ -244,20 +246,54 @@ const ci=new Int16Array(WC*4),cw=new Float32Array(WC*4),ri=new Int16Array(HC*4),
   for(let a=0;a<4;a++){ri[py*4+a]=Math.max(0,Math.min(R-1,i-1+a));rw[py*4+a]=w[a]}}
 })();
 function render(f,sc){
- const d=IMG.data,L=sc.L,kk=sc.k,mxI=sc.n-1;
+ const d=IMG.data,levels=[0.5,1,2,4,7,10,15,20];
+ // Diskret ranglar: gradient/interpolyatsiya yo'q.
  for(let py=0;py<HC;py++){
-  const q=py*4,b0=ri[q]*C,b1=ri[q+1]*C,b2=ri[q+2]*C,b3=ri[q+3]*C,w0=rw[q],w1=rw[q+1],w2=rw[q+2],w3=rw[q+3];
+  const lat=(2*Math.atan(Math.exp(YMAX-(py+.5)/HC*(YMAX-YMIN)))-Math.PI/2)*180/Math.PI;
+  const rr=Math.max(0,Math.min(R-1,Math.round((lat-LAT0)/(LAT1-LAT0)*(R-1))));
   for(let px=0;px<WC;px++){
-   const e=px*4,c0=ci[e],c1=ci[e+1],c2=ci[e+2],c3=ci[e+3],x0=cw[e],x1=cw[e+1],x2=cw[e+2],x3=cw[e+3];
-   const s=w0*(f[b0+c0]*x0+f[b0+c1]*x1+f[b0+c2]*x2+f[b0+c3]*x3)+w1*(f[b1+c0]*x0+f[b1+c1]*x1+f[b1+c2]*x2+f[b1+c3]*x3)
-          +w2*(f[b2+c0]*x0+f[b2+c1]*x1+f[b2+c2]*x2+f[b2+c3]*x3)+w3*(f[b3+c0]*x0+f[b3+c1]*x1+f[b3+c2]*x2+f[b3+c3]*x3);
-   const o=(py*WC+px)*4;
-   if(s<0.03){d[o+3]=0;continue}
-   let li=Math.round(s*kk);if(li>mxI)li=mxI;li*=4;
-   d[o]=L[li];d[o+1]=L[li+1];d[o+2]=L[li+2];d[o+3]=L[li+3]}}}
+   const cc=Math.max(0,Math.min(C-1,Math.floor((px+.5)/WC*C)));
+   const v=Math.max(0,f[rr*C+cc]),o=(py*WC+px)*4;
+   if(v<0.1){d[o+3]=0;continue}
+   let ix=0;while(ix<levels.length&&v>=levels[ix])ix++;
+   const col=STOPS_P[Math.min(ix+1,STOPS_P.length-1)];
+   d[o]=col[1];d[o+1]=col[2];d[o+2]=col[3];d[o+3]=col[4];
+  }
+ }
+ cx.putImageData(IMG,0,0);
+ // Yog'in miqdori bo'yicha izoliniyalar.
+ cx.save();cx.strokeStyle='rgba(255,255,255,.92)';cx.lineWidth=1.25;
+ cx.font='bold 12px system-ui';cx.fillStyle='#fff';cx.shadowColor='#172033';cx.shadowBlur=3;
+ const X=c=>c/(C-1)*WC,Y=r=>r/(R-1)*HC;
+ for(const lev of levels){
+  let labelled=false;
+  for(let r=0;r<R-1;r++)for(let c=0;c<C-1;c++){
+   const vals=[f[r*C+c],f[r*C+c+1],f[(r+1)*C+c+1],f[(r+1)*C+c]];
+   const pts=[[X(c),Y(r)],[X(c+1),Y(r)],[X(c+1),Y(r+1)],[X(c),Y(r+1)]],cross=[];
+   for(let q=0;q<4;q++){const n=(q+1)%4,aa=vals[q],bb=vals[n];if((aa<lev&&bb>=lev)||(bb<lev&&aa>=lev)){const t=(lev-aa)/(bb-aa);cross.push([pts[q][0]+t*(pts[n][0]-pts[q][0]),pts[q][1]+t*(pts[n][1]-pts[q][1])])}}
+   if(cross.length>=2){cx.beginPath();cx.moveTo(cross[0][0],cross[0][1]);cx.lineTo(cross[1][0],cross[1][1]);cx.stroke();
+    if(!labelled&&cross[0][0]>40&&cross[0][1]>25){cx.fillText(String(lev),cross[0][0]+3,cross[0][1]-3);labelled=true}}
+  }
+ }
+ cx.restore();
+}
 function getFrame(k){
  if(FC[k])return FC[k];
- render(fieldAt(k,MODE),MODE==='agree'?SC_A:SC_P);cx.putImageData(IMG,0,0);
+ const f=fieldAt(k,MODE);render(f,MODE==='agree'?SC_A:SC_P);
+ // Multimodel yog'in turi: qor (snowfall) va yomg'ir (rain+showers) ulushi solishtiriladi.
+ if(MODE!=='agree'&&D.snow&&D.rain&&D.snow.length){
+  const sn=new Float32Array(NP),rn=new Float32Array(NP);
+  for(let p=0;p<NP;p++){for(let m=0;m<D.snow.length;m++){sn[p]+=D.snow[m][p*NF+k]/100;rn[p]+=D.rain[m][p*NF+k]/100}
+   sn[p]/=D.snow.length;rn[p]/=D.rain.length}
+  const d=IMG.data;
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){const p=r*C+c;if(sn[p]>rn[p]&&sn[p]>=0.1){
+   let ix=0;for(const v of [0.1,0.5,1,2,4,7,10,15,20])if(sn[p]>=v)ix++;
+   const col=STOPS_S[Math.min(ix,STOPS_S.length-1)];
+   const x0=Math.floor(c*WC/C),x1=Math.ceil((c+1)*WC/C),y0=Math.floor(r*HC/R),y1=Math.ceil((r+1)*HC/R);
+   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const o=(y*WC+x)*4;d[o]=col[1];d[o+1]=col[2];d[o+2]=col[3];d[o+3]=col[4]}
+  }}
+  cx.putImageData(IMG,0,0);
+ }
  return FC[k]=cv.toDataURL('image/png')}
 let preTok=0;
 function prerender(){const tok=++preTok;let n=0;(function step(){if(tok!==preTok||!D||n>=NF)return;getFrame((cur+n)%NF);n++;setTimeout(step,20)})()}
@@ -269,7 +305,7 @@ map.createPane('lbl').classList.add('lbl');
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:12,pane:'lbl'}).addTo(map);
 const BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const ovs=[L.imageOverlay(BLANK,BOUNDS,{opacity:0,interactive:false}).addTo(map),L.imageOverlay(BLANK,BOUNDS,{opacity:0,interactive:false}).addTo(map)];
-const bo=L.imageOverlay('borders.png',BOUNDS,{opacity:0.8,interactive:false}).addTo(map);bo.on('error',()=>bo.remove());
+const bo=L.imageOverlay('border.png',BOUNDS,{opacity:1,interactive:false}).addTo(map);bo.on('error',()=>bo.remove());
 const pms=PROV.map(p=>({m:L.marker([p[1],p[2]],{pane:'lbl',interactive:false,keyboard:false,icon:L.divIcon({className:'pn',html:'<span>'+p[0]+'</span>',iconSize:[0,0]})}).addTo(map),z:p[3]}));
 function pnUpdate(){const z=map.getZoom();pms.forEach(o=>{const e=o.m.getElement();if(e)e.style.display=z>=o.z?'':'none'})}
 map.on('zoomend',pnUpdate);pnUpdate();
@@ -281,10 +317,10 @@ function grad(st){return 'linear-gradient(90deg,'+st.map(s=>'rgba('+s[1]+','+s[2
 function ticks(el,pairs){el.innerHTML=pairs.map(([pos,t])=>'<span style="left:'+pos+'%;transform:translateX('+(pos<=0?0:pos>=100?-100:-50)+'%)">'+t+'</span>').join('')}
 function updateLegend(){
  const ag=MODE==='agree',st=ag?STOPS_A:STOPS_P.slice(1);
- const all=ag?[[0,'0'],[25,'25'],[50,'50'],[75,'75'],[100,'100%']]:st.map((s,i)=>[i/(st.length-1)*100,String(s[0])]);
+ const all=ag?[[0,'0'],[25,'25'],[50,'50'],[75,'75'],[100,'100%']]:[[0,'0'],[11,'0.5'],[22,'1'],[33,'2'],[44,'4'],[56,'7'],[67,'10'],[78,'15'],[100,'20+']];
  const sub=ag?all:[0,3,5,7,9,11,13].map(i=>all[i]);
  $('leg').style.background=grad(ag?STOPS_A.slice(0,6):st);ticks($('lgt'),all);
- $('lgtitle').textContent=ag?'Yog‘in kutayotgan modellar ulushi, %':'Yog‘in, mm / 3 soat';
+ $('lgtitle').textContent=ag?'Yog‘in kutayotgan modellar ulushi, %':'Yog‘in, mm / 3 soat (0–20+)';
  const m=$('mlg');m.innerHTML='<div>'+(ag?'Model kelishuvi, %':'Yog‘in, mm / 3 soat')+'</div><div class="s" style="background:'+grad(ag?STOPS_A.slice(0,6):st)+'"></div><div class="t"></div>';
  ticks(m.querySelector('.t'),sub)}
 
@@ -352,10 +388,10 @@ function refresh(){
  $('now').innerHTML=fmtMm(v)+' <small>mm / 3 soat</small>';
  $('rng').textContent=inten(v)+' · '+ag+'/'+n+' model yog‘in kutmoqda';
  let lo=1e9,hi=0;st.tot.forEach(t=>{if(t<lo)lo=t;if(t>hi)hi=t});
- $('tot').textContent='5 kunlik jami ≈ '+fmtMm(st.sum)+' mm (modellar orasida '+fmtMm(lo)+'–'+fmtMm(hi)+' mm)';
+ $('tot').textContent='3 kunlik jami ≈ '+fmtMm(st.sum)+' mm (modellar orasida '+fmtMm(lo)+'–'+fmtMm(hi)+' mm)';
  html+='💧 '+shortLabel(cur)+': <b>≈ '+fmtMm(v)+' mm</b><br>'+inten(v);
  if(marker&&marker.getPopup())marker.getPopup().setContent(html);
- let t='<tr><th>Model</th><th>Hozir, mm</th><th>5 kun, mm</th></tr>';
+ let t='<tr><th>Model</th><th>Hozir, mm</th><th>3 kun, mm</th></tr>';
  PT.per.forEach((s,i)=>{t+='<tr><td><i style="background:'+D.colors[i]+'"></i>'+D.names[i]+'</td><td>'+(isNaN(s[cur])?'—':fmtMm(s[cur]))+'</td><td>'+fmtMm(st.tot[i])+'</td></tr>'});
  $('mt').innerHTML=t;
  draw()}
