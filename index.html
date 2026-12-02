@@ -73,6 +73,7 @@ canvas{width:100%;display:block}
 #ld2{position:absolute;inset:0;z-index:1000;background:#0f2036d9;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:20px}
 #tloc{background:#178b52}
 #tmode{background:#2b5f9e;font-weight:600}
+#ld2.err .sp{display:none}
 #trt{background:#2b6fb5;width:auto;padding:11px 20px}
 #tpp{width:46px;height:46px;border-radius:50%;padding:0;background:#2b6fb5;font-size:18px;flex:none}
 .tt{font-size:1.1rem;font-weight:700}
@@ -116,14 +117,14 @@ canvas{width:100%;display:block}
 <div class="btns">
  <button id="tloc">📍 Lokatsiya</button>
  <select id="tsel"><option value="">Hudud tanlang…</option></select>
- <select id="tmode" aria-label="Harorat hisoblash usuli"></select>
+ <select id="tmode" aria-label="Harorat hisoblash usuli"><option value="median">Median (barqaror baho)</option></select>
 </div>
 <div class="mapw">
  <div id="map2"></div>
  <div id="ld2"><div class="sp"></div><div id="ldt2">Harorat yuklanmoqda…</div><button id="trt" hidden>Qayta urinish</button></div>
 </div>
 <div class="card">
- <div class="trow"><div class="tt" id="ttime">—</div><button id="tpp" aria-label="Animatsiyani to‘xtatish yoki boshlash">⏸</button></div>
+ <div class="trow"><div class="tt" id="ttime">Ma’lumot kutilmoqda…</div><button id="tpp" hidden aria-label="Animatsiyani to‘xtatish yoki boshlash">⏸</button></div>
  <div class="days" id="tdays"></div>
  <input id="tsl" type="range" min="0" max="23" value="0" aria-label="Vaqt">
  <div class="legend" id="tleg"></div>
@@ -665,12 +666,13 @@ function tSet(c,stale){
  T={t0:c.t0,data,names,colors,ids,slot:c.slot,saved:c.saved,stale}}
 async function tEnsure(){
  const now=Date.now();tTry=now;
- const c=lsGet(CK_T);let j=null;
- try{const r=await fetch(FILE_T+'?v='+Math.floor(now/6e5),{cache:'no-cache'});if(r.ok)j=await r.json()}catch(e){}
+ const c=lsGet(CK_T);let j=null,why='';
+ try{const r=await fetch(FILE_T+'?v='+Math.floor(now/6e5),{cache:'no-cache'});if(r.ok)j=await r.json();else why='serverda '+FILE_T+' yo‘q (HTTP '+r.status+')'}catch(e){why='fayl o‘qilmadi: '+(e&&e.message||e)}
  const ok=x=>x&&x.d&&x.R===R&&x.C===C&&x.NF===NF;
+ if(j&&!ok(j))why='fayl formati mos emas (R/C/NF)';
  if(ok(j)){if(!c||c.saved!==j.saved)lsSet(CK_T,j);tSet(j,now-j.saved>30*36e5);return}
  if(ok(c)){tSet(c,true);return}
- throw new Error('temp.json yo‘q')}
+ throw new Error(why||'temp.json yo‘q')}
 
 // ---- maydon ----
 let MODE_T='median',FCT={};
@@ -859,15 +861,15 @@ function statusT(){
  const nx=tNextSlot(Date.now());
  $('tstatus').textContent=T.names.length+' ta model · Open-Meteo · yangilangan: '+tzClock(T.saved)+' · keyingi yangilanish: '+tzClock(nx)+' (Toshkent)'+(T.stale?' · ⚠ eski ma’lumot ishlatilmoqda':'')}
 function applyT(){
- buildModesT();buildDaysT();$('tsl').max=NF-1;FCT={};legendT();statusT();calcT();
+ $('tpp').hidden=false;buildModesT();buildDaysT();$('tsl').max=NF-1;FCT={};legendT();statusT();calcT();
  const k=tnowK();cur2=k;showT(k).then(()=>{refreshT();prerenderT()})}
 async function initT(){
  $('trt').hidden=true;tBusy=true;
  try{await tEnsure()}
  catch(e){console.warn(e);
-  $('ldt2').textContent='Harorat prognozi hali tayyor emas. Birinchi ma’lumot 12:00 da (Toshkent) chiqadi, so‘ng har kuni 04:00 va 15:00 da yangilanadi.';
-  $('trt').hidden=false;$('ld2').hidden=false;tBusy=false;return}
- $('ld2').hidden=true;
+  $('ldt2').innerHTML='⚠ Harorat ma’lumoti yuklanmadi.<br><small>Sabab: '+(e&&e.message||e)+'.<br>Ma’lumot faylini serverda yaratish kerak: GitHub → Actions → <b>harorat-prognozi</b> → Run workflow (yoki <code>python3 harorat/fetch_harorat.py</code>). Fayl yaratilib, saytga yuklangach shu yerda chiqadi; keyin har kuni 04:00 va 15:00 da yangilanadi.</small>';
+  $('ld2').classList.add('err');$('trt').hidden=false;$('ld2').hidden=false;$('tstatus').textContent='Harorat ma’lumoti hali yuklanmagan';tBusy=false;return}
+ $('ld2').hidden=true;$('ld2').classList.remove('err');
  try{applyT()}catch(e){console.error(e)}
  setTimeout(()=>{if(!playing2&&!resume2)startT()},900);
  tBusy=false}
@@ -877,7 +879,7 @@ async function checkT(){
  if(tBusy||Date.now()-tTry<15*60e3)return;
  if(T&&T.slot===tLastSlot(Date.now())&&!T.stale)return;
  tBusy=true;
- try{const old=T?T.saved:0;await tEnsure();$('ld2').hidden=true;
+ try{const old=T?T.saved:0;await tEnsure();$('ld2').hidden=true;$('ld2').classList.remove('err');
   if(T.saved!==old){const was=playing2;try{applyT()}catch(e){console.error(e)}if(was||!old)startT()}else statusT()}
  catch(e){console.warn(e)}
  tBusy=false}

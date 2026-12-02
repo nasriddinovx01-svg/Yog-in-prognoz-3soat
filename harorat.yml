@@ -2,7 +2,7 @@
 name: harorat-prognozi
 on:
   schedule:
-    - cron: '0 7 * * *'     # 12:00 Toshkent — boshlang'ich (faqat temp.json yo'q bo'lsa)
+    - cron: '15 8 * * *'    # 13:15 Toshkent — boshlang'ich (faqat temp.json yo'q bo'lsa)
     - cron: '10 10 * * *'   # 15:10 Toshkent
     - cron: '10 23 * * *'   # 04:10 Toshkent
   workflow_dispatch:
@@ -17,7 +17,9 @@ jobs:
       - name: Harorat prognozini olish
         env:
           OPENMETEO_KEY: ${{ secrets.OPENMETEO_KEY }}
-        run: python3 harorat/fetch_harorat.py ${{ github.event.schedule == '0 7 * * *' && '--only-if-missing' || '' }}
+        run: python3 harorat/fetch_harorat.py ${{ github.event.schedule == '15 8 * * *' && '--only-if-missing' || '' }}
+      - name: Natijani tekshirish
+        run: ls -la temp.json
       - name: Faqat temp.json ni saqlash
         run: |
           git config user.name "meteo-bot"; git config user.email "bot@users.noreply.github.com"

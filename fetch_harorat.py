@@ -55,6 +55,12 @@ def call(chunk):
                 j = json.load(r)
             return j if isinstance(j, list) else [j]
         except urllib.error.HTTPError as e:
+            body = ''
+            try:
+                body = e.read().decode('utf-8', 'replace')[:300]
+            except Exception:
+                pass
+            print('HTTP %s: %s' % (e.code, body), file=sys.stderr)
             if e.code == 429 and attempt < 3:      # daqiqalik limit: kutib, qayta uriniladi
                 print('429 — 65 s kutiladi', file=sys.stderr)
                 time.sleep(65)
@@ -91,7 +97,7 @@ def main():
         try:
             old = json.load(open(OUT))
             if '--only-if-missing' in sys.argv:
-                print('temp.json bor — 12:00 boshlang‘ich yurish kerak emas'); return 0
+                print('temp.json bor — 13:15 boshlang‘ich yurish kerak emas'); return 0
             if old.get('slot') == slot:
                 print('Bu slot uchun ma’lumot bor — API ga murojaat qilinmadi (limit tejaldi)'); return 0
         except Exception:
