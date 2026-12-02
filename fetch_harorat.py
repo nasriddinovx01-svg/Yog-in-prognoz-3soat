@@ -105,7 +105,7 @@ def main():
         try:
             old = json.load(open(OUT))
             if '--only-if-missing' in sys.argv:
-                print('temp.json bor — 16:45 boshlang‘ich yurish kerak emas'); return 0
+                print('temp.json bor — 17:30 boshlang‘ich yurish kerak emas'); return 0
             if old.get('slot') == slot:
                 print('Bu slot uchun ma’lumot bor — API ga murojaat qilinmadi (limit tejaldi)'); return 0
         except Exception:

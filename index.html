@@ -89,6 +89,7 @@ canvas{width:100%;display:block}
 #tsec .mlg .blk{height:10px}
 .legend.blk i,#tsec .legend i,.mlg .blk i{flex:1}
 .mlg .blk{display:flex;gap:0;height:10px;overflow:hidden;border-radius:3px}
+.snw{background:none;border:0}.snw span{position:absolute;transform:translate(-50%,-50%);font-size:12px;line-height:1;color:#fff;opacity:.8;text-shadow:0 0 2px #1d4f91,0 0 3px #1d4f91,0 0 3px #1d4f91;pointer-events:none}
 </style></head><body>
 <header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · 4 model · 3 soatlik qadam</div></div></header>
 <div class="btns">
@@ -305,7 +306,8 @@ function paint(f,rn,sn,agree){
  contours(fpR,agree?[25,50,75]:LVL);
  return any}
 const hasSnow=()=>!!(D&&D.snow&&D.snow.length&&D.rain&&D.rain.length);
-const FSN={};
+const FSN={},SI={};
+function snowPts(rn,sn){const a=[];if(!rn||!sn)return a;for(let r=0;r<R;r+=2)for(let c=0;c<C;c+=2){const q=r*C+c;if(sn[q]>=0.1&&sn[q]>rn[q])a.push([LAT0+r*(LAT1-LAT0)/(R-1),LON0+c*(LON1-LON0)/(C-1)])}return a}
 function snowRain(k){
  const rn=new Float32Array(NP),sn=new Float32Array(NP),mm=/^M(\d+)$/.exec(MODE),ids=mm?[+mm[1]]:D.snow.map((_,i)=>i);
  for(let p=0;p<NP;p++){let a=0,b=0,n=0;for(const m of ids){const x=D.snow[m][p*NF+k],y=D.rain[m][p*NF+k];if(x===MISS||y===MISS)continue;a+=x/100;b+=y/100;n++}if(n){sn[p]=a/n;rn[p]=b/n}}
@@ -314,7 +316,7 @@ function getFrame(k){
  if(FC[k])return FC[k];
  const ag=MODE==='agree',f=fieldAt(k,MODE);let rn=null,sn=null;
  if(!ag&&hasSnow())[rn,sn]=snowRain(k);
- FSN[k]=paint(f,rn,sn,ag);
+ FSN[k]=paint(f,rn,sn,ag);SI[k]=ag?[]:snowPts(rn,sn);
  return FC[k]=cv.toDataURL('image/png')}
 let preTok=0;
 function prerender(){const tok=++preTok;let n=0;(function step(){if(tok!==preTok||!D||n>=NF)return;getFrame((cur+n)%NF);n++;setTimeout(step,20)})()}
@@ -331,6 +333,10 @@ function pnUpdate(){const z=map.getZoom();pms.forEach(o=>{const e=o.m.getElement
 map.on('zoomend',pnUpdate);pnUpdate();
 const tcC=L.control({position:'topright'});tcC.onAdd=()=>{const d=L.DomUtil.create('div','tc');d.id='tc';d.textContent='—';return d};tcC.addTo(map);
 const lgC=L.control({position:'bottomleft'});lgC.onAdd=()=>{const d=L.DomUtil.create('div','mlg');d.id='mlg';return d};lgC.addTo(map);
+// qor ikonchalari: shkala ranglarini yopmaydi (kichik, shaffof, bosilmaydi, yozuvlar ostida)
+map.createPane('snw').style.zIndex=440;
+const snL=L.layerGroup().addTo(map);
+function snowIcons(k){snL.clearLayers();for(const q of (SI[k]||[]))L.marker(q,{pane:'snw',interactive:false,keyboard:false,icon:L.divIcon({className:'snw',html:'<span>❄</span>',iconSize:[0,0]})}).addTo(snL)}
 
 // ---- legenda ----
 function grad(st){return 'linear-gradient(90deg,'+st.map(s=>'rgba('+s[1]+','+s[2]+','+s[3]+','+(Math.max(s[4],175)/255).toFixed(2)+')').join(',')+')'}
@@ -363,7 +369,7 @@ async function show(k){
  try{
   const nxt=1-front,o=ovs[nxt];o.setUrl(getFrame(k));
   try{await o.getElement().decode()}catch(e){}
-  o.setOpacity(OP);ovs[front].setOpacity(0);front=nxt;cur=k;$('sl').value=k;snowLegendFor(k);
+  o.setOpacity(OP);ovs[front].setOpacity(0);front=nxt;cur=k;$('sl').value=k;snowLegendFor(k);snowIcons(k);
  }finally{busy=false}
  refresh();
  if(want!==null&&want!==cur){const w=want;want=null;return show(w)}want=null}
