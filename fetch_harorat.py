@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """HARORAT uchun (yog‘in fetch fayliga aloqasi yo‘q). temp.json yaratadi: 4 modelning 3 soatlik o'rtacha harorati (19x37 to'r, 3 kun).
-Brauzer APIga umuman murojaat qilmaydi — faqat shu skript, kuniga 2 marta (04:00 va 14:15 Toshkent).
+Brauzer APIga umuman murojaat qilmaydi — faqat shu skript, kuniga 2 marta (04:00 va 15:00 Toshkent).
 Ishlatish:  OPENMETEO_KEY=xxxx python3 harorat/fetch_harorat.py [--only-if-missing] [--force]
 """
 import os, sys, json, time, base64, array, urllib.request, urllib.parse, urllib.error
@@ -10,13 +10,13 @@ LAT0, LAT1 = 36.99679506289477, 45.596891962756125
 LON0, LON1 = 55.998613833203024, 73.00102100883107
 R, C, NF = 19, 37, 24
 MODELS = ['ecmwf_ifs025', 'ecmwf_aifs025_single', 'icon_global', 'gfs_global']
-UPD_UTC_MIN = [600, 1380]          # 10:00 va 23:00 UTC = 14:15 va 04:00 Toshkent
+UPD_UTC_MIN = [600, 1380]          # 10:00 va 23:00 UTC = 15:00 va 04:00 Toshkent
 OFF = 80                            # saqlash: (T+80)*100 -> Uint16
 MISS = 65535
 OUT = os.environ.get('TEMP_OUT', 'temp.json')
 KEY = os.environ.get('OPENMETEO_KEY', '').strip()
-CHUNK = int(os.environ.get('CHUNK', '100'))            # bir so'rovdagi nuqtalar
-BUDGET_PER_MIN = int(os.environ.get('BUDGET_PER_MIN', '300'))  # daqiqasiga ~nuqta (limitdan ancha past)
+CHUNK = int(os.environ.get('CHUNK', '90'))             # bir so'rovdagi nuqtalar
+BUDGET_PER_MIN = int(os.environ.get('BUDGET_PER_MIN', '380'))  # daqiqasiga so'rov birligi (nuqta × model); limit 400–500 dan past
 URL = ('https://customer-api.open-meteo.com/v1/forecast' if KEY
        else 'https://api.open-meteo.com/v1/forecast')
 
@@ -38,6 +38,7 @@ def grid():
 
 
 def call(chunk):
+    global KEY, URL
     q = {
         'latitude': ','.join(str(p[0]) for p in chunk),
         'longitude': ','.join(str(p[1]) for p in chunk),
@@ -61,6 +62,13 @@ def call(chunk):
             except Exception:
                 pass
             print('HTTP %s: %s' % (e.code, body), file=sys.stderr)
+            if KEY and e.code in (400, 401, 403):  # kalit hali faollashmagan bo'lishi mumkin (2 soatgacha)
+                print('API kalit qabul qilinmadi — bepul API ga o‘tilmoqda', file=sys.stderr)
+                KEY = ''
+                URL = 'https://api.open-meteo.com/v1/forecast'
+                q.pop('apikey', None)
+                url = URL + '?' + urllib.parse.urlencode(q, safe=',')
+                continue
             if e.code == 429 and attempt < 3:      # daqiqalik limit: kutib, qayta uriniladi
                 print('429 — 65 s kutiladi', file=sys.stderr)
                 time.sleep(65)
@@ -97,7 +105,7 @@ def main():
         try:
             old = json.load(open(OUT))
             if '--only-if-missing' in sys.argv:
-                print('temp.json bor — 13:45 boshlang‘ich yurish kerak emas'); return 0
+                print('temp.json bor — 16:45 boshlang‘ich yurish kerak emas'); return 0
             if old.get('slot') == slot:
                 print('Bu slot uchun ma’lumot bor — API ga murojaat qilinmadi (limit tejaldi)'); return 0
         except Exception:
@@ -116,7 +124,7 @@ def main():
                 per_model[m].extend(three_hour_mean(arr[:3 * NF]) if arr else [None] * NF)
         print('olindi: %d/%d' % (min(i + CHUNK, len(pts)), len(pts)))
         if i + CHUNK < len(pts):
-            time.sleep(len(chunk) / BUDGET_PER_MIN * 60)     # daqiqalik limitdan oshmaslik uchun sekin
+            time.sleep(len(chunk) * len(MODELS) / BUDGET_PER_MIN * 60)     # daqiqalik limitdan oshmaslik uchun sekin
     today = (dt.datetime.utcnow() + dt.timedelta(hours=5)).date()
     ids = [m for m in MODELS if any(v is not None for v in per_model[m])]
     if not ids:

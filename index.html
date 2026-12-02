@@ -77,6 +77,18 @@ canvas{width:100%;display:block}
 #trt{background:#2b6fb5;width:auto;padding:11px 20px}
 #tpp{width:46px;height:46px;border-radius:50%;padding:0;background:#2b6fb5;font-size:18px;flex:none}
 .tt{font-size:1.1rem;font-weight:700}
+#tsec{background:linear-gradient(180deg,#14233a,#1d2a3f 40%,#2a2a36);border-top:3px solid #f19b40;margin-top:26px;padding-bottom:6px}
+#tsec h2{color:#ffd9a0;font-size:1.25rem}
+#tsec .card{background:#ffffff0d;border:1px solid #ffffff1c;border-left:4px solid #f19b40;border-radius:12px}
+#tsec .days button{background:#ffffff14;border:1px solid #ffffff1c}
+#tsec .days button.on{background:#f4c755;border-color:#f4c755;color:#2a2230}
+#tsec #tpp,#tsec #trt{background:#df6630}
+#tsec .tt{color:#ffe7bf}
+#tsec .big{color:#ffb55c}
+#tsec .legend,#tsec .mlg .blk{display:flex;gap:1px;height:14px;border-radius:3px;overflow:hidden}
+#tsec .mlg .blk{height:10px}
+.legend.blk i,#tsec .legend i,.mlg .blk i{flex:1}
+.mlg .blk{display:flex;gap:0;height:10px;overflow:hidden;border-radius:3px}
 </style></head><body>
 <header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · 4 model · 3 soatlik qadam</div></div></header>
 <div class="btns">
@@ -629,17 +641,17 @@ init();
 </script>
 <script>
 // ================= HARORAT XARITASI (2-xarita) — yog‘in kodiga bog‘liq emas =================
-// Ma’lumot: temp.json (Open-Meteo, kalit serverda: fetch_temp.py). Brauzer APIga murojaat qilmaydi -> limit sarflanmaydi.
+// Ma’lumot: temp.json (Open-Meteo, kalit serverda: harorat/fetch_harorat.py). Brauzer APIga murojaat qilmaydi -> limit sarflanmaydi.
 // Yangilanish: Toshkent 04:00 va 15:00 (UTC 23:00 va 10:00).
 (()=>{
 'use strict';
 const CK_T='mm_temp_v1',FILE_T='temp.json',UPD_T=[600,1380],OFF=80;
+// Shkala videodan: har 2°C da pog‘ona, -20…+20; chegaradan tashqari qiymatlar chetki rangda
+const BC=['#2b3a85','#3951a9','#3560b1','#2e6fb9','#3780c5','#4994cf','#5ca9da','#77bae6','#96ccea','#b6dbef','#d5ecf5','#eef5c7','#dbeca0','#dbe683','#eae372','#f2d762','#f4c755','#f3b149','#f19b40','#ea8236','#df6630','#c4452b'];
 const TMIN=-30,TMAX=45,TKK=10;
-const TSTOPS=[[-30,90,40,160],[-20,60,80,200],[-10,40,140,235],[0,120,205,240],[5,150,225,200],[10,140,215,130],[15,200,230,90],[20,250,225,60],[25,255,180,40],[30,255,125,30],[35,235,60,30],[40,190,15,50],[45,120,0,70]];
-const LUT=(()=>{const n=(TMAX-TMIN)*TKK+1,L=new Uint8ClampedArray(n*4);let j=0;
- for(let i=0;i<n;i++){const v=TMIN+i/TKK;while(j<TSTOPS.length-2&&v>TSTOPS[j+1][0])j++;
-  const a=TSTOPS[j],b=TSTOPS[j+1],t=Math.max(0,Math.min(1,(v-a[0])/(b[0]-a[0])));
-  for(let c=0;c<3;c++)L[i*4+c]=a[c+1]+(b[c+1]-a[c+1])*t;L[i*4+3]=255}
+const bandOf=v=>Math.max(0,Math.min(21,Math.floor((v+20)/2)+1));
+const LUT=(()=>{const n=(TMAX-TMIN)*TKK+1,L=new Uint8ClampedArray(n*4);
+ for(let i=0;i<n;i++){const h=BC[bandOf(TMIN+i/TKK)];for(let c=0;c<3;c++)L[i*4+c]=parseInt(h.substr(1+c*2,2),16);L[i*4+3]=255}
  return L})();
 const OPT=0.8;
 
@@ -694,9 +706,10 @@ const cvT=document.createElement('canvas');cvT.width=WC;cvT.height=HC;
 const cxT=cvT.getContext('2d'),IMGT=cxT.createImageData(WC,HC),FT=new Float32Array(WC*HC);
 function contoursT(F,lo,hi){
  const S=3,nx=Math.floor((WC-1)/S),ny=Math.floor((HC-1)/S),c=cxT;
- c.save();c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=1.2;c.lineCap='round';
- c.font='bold 15px system-ui';c.fillStyle='#fff';c.shadowColor='#172033';c.shadowBlur=3;
- for(let lev=Math.ceil(lo/5)*5;lev<=hi;lev+=5){
+ c.save();c.lineCap='round';c.lineJoin='round';
+ c.font='bold 14px system-ui';c.shadowColor='#fff';c.shadowBlur=3;
+ for(let lev=Math.ceil(lo/2)*2;lev<=hi;lev+=2){
+  c.strokeStyle=lev===0?'#0d3b9e':lev%4===0?'rgba(40,40,50,.75)':'rgba(40,40,50,.38)';c.lineWidth=lev===0?3:lev%4===0?1.8:.9;c.fillStyle=lev===0?'#0d3b9e':'#222';
   c.beginPath();let lab=null;
   for(let j=0;j<ny;j++){const y0=j*S;
    for(let i=0;i<nx;i++){const x0=i*S,a=F[y0*WC+x0],b=F[y0*WC+x0+S],cc=F[(y0+S)*WC+x0+S],d=F[(y0+S)*WC+x0];
@@ -710,7 +723,7 @@ function contoursT(F,lo,hi){
     else if(P.length===4){c.moveTo(P[0][0],P[0][1]);c.lineTo(P[3][0],P[3][1]);c.moveTo(P[1][0],P[1][1]);c.lineTo(P[2][0],P[2][1])}
     if(!lab&&P.length>=2&&P[0][0]>70&&P[0][0]<WC-50&&P[0][1]>40&&P[0][1]<HC-20)lab=P[0]}}
   c.stroke();
-  if(lab)c.fillText(lev+'°',lab[0]+4,lab[1]-4)}
+  if(lab&&lev%4===0)c.fillText(lev+'°',lab[0]+4,lab[1]-4)}
  c.restore()}
 function paintT(f){
  smooth(f,FT);
@@ -742,12 +755,12 @@ const tcC2=L.control({position:'topright'});tcC2.onAdd=()=>{const d=L.DomUtil.cr
 const lgC2=L.control({position:'bottomleft'});lgC2.onAdd=()=>{const d=L.DomUtil.create('div','mlg');d.id='mlg2';return d};lgC2.addTo(m2);
 
 // ---- legenda ----
-const GRAD='linear-gradient(90deg,'+TSTOPS.map(s=>'rgb('+s[1]+','+s[2]+','+s[3]+') '+((s[0]-TMIN)/(TMAX-TMIN)*100).toFixed(1)+'%').join(',')+')';
-function tTicks(el,vals){el.innerHTML=vals.map(v=>{const pos=(v-TMIN)/(TMAX-TMIN)*100;return '<span style="left:'+pos+'%;transform:translateX('+(pos<=0?0:pos>=100?-100:-50)+'%)">'+v+'</span>'}).join('')}
+const BLK=BC.slice(1,21).map(c=>'<i style="background:'+c+'"></i>').join('');
+function tTicks(el,vals){el.innerHTML=vals.map(v=>{const pos=(v+20)/40*100;return '<span style="left:'+pos+'%;transform:translateX('+(pos<=0?0:pos>=100?-100:-50)+'%)">'+v+'</span>'}).join('')}
 function legendT(){
- $('tleg').style.background=GRAD;tTicks($('tlgt'),[-30,-20,-10,0,10,20,30,40]);
- const m=$('mlg2');m.innerHTML='<div class="mb"><div>Harorat, °C</div><div class="s" style="background:'+GRAD+'"></div><div class="t"></div></div>';
- tTicks(m.querySelector('.t'),[-20,0,20,40])}
+ $('tleg').innerHTML=BLK;tTicks($('tlgt'),[-20,-12,-4,0,4,12,20]);
+ const m=$('mlg2');m.innerHTML='<div class="mb"><div>Harorat, °C</div><div class="s blk">'+BLK+'</div><div class="t"></div></div>';
+ tTicks(m.querySelector('.t'),[-20,0,20])}
 
 // ---- kadrlar ----
 let cur2=0,front2=0,busy2=false,want2=null,playing2=false,timer2=null,resume2=null;
@@ -867,8 +880,7 @@ async function initT(){
  $('trt').hidden=true;tBusy=true;
  try{await tEnsure()}
  catch(e){console.warn(e);
-  $('ldt2').innerHTML='⚠ Harorat ma’lumoti yuklanmadi.<br><small>Sabab: '+(e&&e.message||e)+'.<br>Ma’lumot faylini serverda yaratish kerak: GitHub → Actions → <b>harorat-prognozi</b> → Run workflow (yoki <code>python3 harorat/fetch_harorat.py</code>). Fayl yaratilib, saytga yuklangach shu yerda chiqadi; keyin har kuni 04:00 va 15:00 da yangilanadi.</small>';
-  $('ld2').classList.add('err');$('trt').hidden=false;$('ld2').hidden=false;$('tstatus').textContent='Harorat ma’lumoti hali yuklanmagan';tBusy=false;return}
+  $('ldt2').textContent='Harorat prognozini yuklab bo‘lmadi. Internetni tekshiring yoki birozdan so‘ng qayta urinib ko‘ring.';$('trt').hidden=false;$('ld2').hidden=false;tBusy=false;return}
  $('ld2').hidden=true;$('ld2').classList.remove('err');
  try{applyT()}catch(e){console.error(e)}
  setTimeout(()=>{if(!playing2&&!resume2)startT()},900);

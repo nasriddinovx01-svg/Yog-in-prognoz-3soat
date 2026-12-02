@@ -2,9 +2,9 @@
 name: harorat-prognozi
 on:
   schedule:
-    - cron: '45 8 * * *'    # 13:45 Toshkent — boshlang'ich (faqat temp.json yo'q bo'lsa)
-    - cron: '10 10 * * *'   # 15:10 Toshkent
-    - cron: '10 23 * * *'   # 04:10 Toshkent
+    - cron: '45 11 * * *'   # 16:45 Toshkent — boshlang'ich (faqat temp.json yo'q bo'lsa)
+    - cron: '0 10 * * *'    # 15:00 Toshkent
+    - cron: '0 23 * * *'    # 04:00 Toshkent
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,7 +17,7 @@ jobs:
       - name: Harorat prognozini olish
         env:
           OPENMETEO_KEY: ${{ secrets.OPENMETEO_KEY }}
-        run: python3 harorat/fetch_harorat.py ${{ github.event.schedule == '45 8 * * *' && '--only-if-missing' || '' }}
+        run: python3 harorat/fetch_harorat.py ${{ github.event.schedule == '45 11 * * *' && '--only-if-missing' || '' }}
       - name: Natijani tekshirish
         run: ls -la temp.json
       - name: Faqat temp.json ni saqlash
