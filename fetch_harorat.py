@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """HARORAT uchun (yog‘in fetch fayliga aloqasi yo‘q). temp.json yaratadi: 4 modelning 3 soatlik o'rtacha harorati (19x37 to'r, 3 kun).
-Brauzer APIga umuman murojaat qilmaydi — faqat shu skript, kuniga 2 marta (04:00 va 15:00 Toshkent).
+Brauzer APIga umuman murojaat qilmaydi — faqat shu skript, kuniga 2 marta (04:00 va 14:15 Toshkent).
 Ishlatish:  OPENMETEO_KEY=xxxx python3 harorat/fetch_harorat.py [--only-if-missing] [--force]
 """
 import os, sys, json, time, base64, array, urllib.request, urllib.parse, urllib.error
@@ -10,7 +10,7 @@ LAT0, LAT1 = 36.99679506289477, 45.596891962756125
 LON0, LON1 = 55.998613833203024, 73.00102100883107
 R, C, NF = 19, 37, 24
 MODELS = ['ecmwf_ifs025', 'ecmwf_aifs025_single', 'icon_global', 'gfs_global']
-UPD_UTC_MIN = [600, 1380]          # 10:00 va 23:00 UTC = 15:00 va 04:00 Toshkent
+UPD_UTC_MIN = [600, 1380]          # 10:00 va 23:00 UTC = 14:15 va 04:00 Toshkent
 OFF = 80                            # saqlash: (T+80)*100 -> Uint16
 MISS = 65535
 OUT = os.environ.get('TEMP_OUT', 'temp.json')
