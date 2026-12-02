@@ -18,7 +18,7 @@ R, C, NF = 19, 37, 24
 NP = R * C
 LAT0, LON0, LAT1, LON1 = 36.99679506289477, 55.998613833203024, 45.596891962756125, 73.00102100883107
 MISS = 65535
-UPD_UTC = [2.0, 9.5, 21.5]            # Toshkent: 07:00, 14:30, 02:30
+UPD_MIN = [140, 540, 1290]           # UTC daqiqa: 02:20, 09:00, 21:30 = Toshkent 07:20, 14:00, 02:30
 MODELS = ["ecmwf_ifs025", "ecmwf_aifs025_single", "icon_global", "gfs_global"]
 
 PER_MIN = int(os.environ.get("PER_MIN", 500))   # daqiqasiga chaqiruv (limit 600)
@@ -67,7 +67,7 @@ def grid():
 def last_slot(now_ms):
     d = datetime.fromtimestamp(now_ms / 1000, timezone.utc)
     day = int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp() * 1000)
-    cand = [day + i * 86400000 + int(h * 3600000) for i in (-1, 0, 1) for h in UPD_UTC]
+    cand = [day + i * 86400000 + m * 60000 for i in (-1, 0, 1) for m in UPD_MIN]
     return max(x for x in cand if x <= now_ms)
 
 

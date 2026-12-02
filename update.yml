@@ -1,21 +1,29 @@
-name: Update forecast
+name: update-data
 on:
   schedule:
-    - cron: '10 10,22 * * *'   # 10:10 va 22:10 UTC = Toshkent 15:10 va 03:10
+    - cron: '25 2 * * *'   # Toshkent 07:25 (slot 07:20)
+    - cron: '5 9 * * *'    # Toshkent 14:05 (slot 14:00)
+    - cron: '35 21 * * *'  # Toshkent 02:35 (slot 02:30)
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: update-data
+  cancel-in-progress: false
 jobs:
-  update:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python scripts/fetch_data.py
-      - run: |
-          git config user.name "github-actions"
-          git config user.email "actions@users.noreply.github.com"
+      - run: pip install requests
+      - run: python generate.py
+      - name: Commit data.json
+        run: |
+          git config user.name "meteo-bot"
+          git config user.email "bot@users.noreply.github.com"
           git add data.json
-          git diff --cached --quiet || (git commit -m "Update forecast" && git push)
+          git diff --cached --quiet || (git commit -m "data update" && git pull --rebase && git push)
