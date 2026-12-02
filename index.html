@@ -260,7 +260,7 @@ function ticks(el,pairs){el.innerHTML=pairs.map(([pos,t])=>'<span style="left:'+
 function updateLegend(){
  const ag=MODE==='agree',st=ag?STOPS_A:STOPS_P.slice(1);
  const all=ag?[[0,'0'],[25,'25'],[50,'50'],[75,'75'],[100,'100%']]:[[0,'0'],[11,'0.5'],[22,'1'],[33,'2'],[44,'4'],[56,'7'],[67,'10'],[78,'15'],[100,'20+']];
- const sub=ag?all:[0,3,5,7,9,11,13].map(i=>all[i]);
+ const sub=ag?all:[0,2,3,4,6,8].map(i=>all[i]);
  $('leg').style.background=grad(ag?STOPS_A.slice(0,6):st);ticks($('lgt'),all);
  $('lgtitle').textContent=ag?'Yog‘in kutayotgan modellar ulushi, %':'Yog‘in, mm / 3 soat (0–20+)';
  const m=$('mlg');m.innerHTML='<div>'+(ag?'Model kelishuvi, %':'Yog‘in, mm / 3 soat')+'</div><div class="s" style="background:'+grad(ag?STOPS_A.slice(0,6):st)+'"></div><div class="t"></div>';
@@ -388,15 +388,18 @@ function applyData(){
 function setLd(t){$('ldt').textContent=t;$('ld').hidden=false}
 async function init(){
  $('rt').hidden=true;loading=true;
- try{await ensureData(false);applyData();$('ld').hidden=true;setTimeout(()=>{if(!playing&&!resume)start()},900)}
- catch(e){console.error(e);$('ldt').textContent='Prognozni yuklab bo‘lmadi. Internetni tekshiring yoki birozdan so‘ng qayta urinib ko‘ring.';$('rt').hidden=false;$('ld').hidden=false}
+ try{await ensureData(false)}
+ catch(e){console.error(e);$('ldt').textContent='Prognozni yuklab bo‘lmadi. Internetni tekshiring yoki birozdan so‘ng qayta urinib ko‘ring.';$('rt').hidden=false;$('ld').hidden=false;loading=false;return}
+ $('ld').hidden=true;
+ try{applyData()}catch(e){console.error(e)}
+ setTimeout(()=>{if(!playing&&!resume)start()},900);
  loading=false}
 $('rt').onclick=init;
 async function checkSlot(){
  if(loading||!D||Date.now()-lastTry<15*60e3)return;
  if(D.slot===lastSlot(Date.now())&&!D.stale)return;
  loading=true;
- try{const old=D.saved;await ensureData(false);if(D.saved!==old){const was=playing;applyData();$('ld').hidden=true;if(was)start()}else statusLine()}catch(e){console.error(e)}
+ try{const old=D.saved;await ensureData(false);if(D.saved!==old){const was=playing;try{applyData()}catch(e){console.error(e)}$('ld').hidden=true;if(was)start()}else statusLine()}catch(e){console.error(e)}
  loading=false}
 setInterval(checkSlot,5*60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkSlot()});
