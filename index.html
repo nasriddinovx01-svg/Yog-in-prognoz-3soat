@@ -119,6 +119,30 @@ input[type=range]{margin:2px 0;height:18px}
 #tsec .sq.s2{background:#df6630}
 .btns{grid-template-columns:repeat(4,minmax(0,76px))!important;gap:6px!important}
 .btns .sq{width:100%!important;height:auto!important;aspect-ratio:1!important;min-width:0}
+
+/* ---- meteogramma: nuqta ustidagi oynada ---- */
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--tx)}
+.leaflet-popup-content{margin:8px 10px;width:300px!important}
+.mgp #info,.mgp #tinfo{margin:0;padding:0;background:none;border:0;border-radius:0}
+.mgp canvas.mg{height:190px}
+.mgp .big{font-size:1.5rem}
+.mgp .mgdl{margin-top:6px;padding:8px;font-size:.8rem}
+.mgp .mu{font-size:.8rem}
+.mapw .mh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:900;background:#000b;color:#fff;padding:10px 16px;border-radius:12px;font-size:.9rem;pointer-events:none;opacity:0;transition:opacity .25s}
+.mapw .mh.on{opacity:1}
+.btns{grid-template-columns:repeat(4,minmax(0,56px))!important;gap:6px!important}
+.btns .sq{border-radius:11px!important;gap:1px!important;padding:2px!important}
+.sq b{font-size:1.15rem!important}
+.sq span{font-size:.56rem!important}
+
+/* ---- xarita ustidagi sana/soat, ixcham panel ---- */
+.tc{font:800 20px/1 system-ui;padding:5px 10px}
+.tc .nb{font-size:.55em;vertical-align:3px;margin-left:5px}
+.trow{gap:8px}
+.trow .days{flex:1;margin:0;min-width:0}
+#pp,#tpp{width:34px;height:34px;font-size:13px}
+.days button{padding:3px 2px!important}
+.card{padding:6px 10px}
 </style></head><body>
 <header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · 3 soatlik qadam</div></div></header>
 <div class="btns">
@@ -130,12 +154,11 @@ input[type=range]{margin:2px 0;height:18px}
  <div class="mu" id="vmsg"></div>
 </div>
 <div class="mapw">
- <div id="map"></div>
+ <div id="map"></div><div class="mh">Xaritani ikki barmoq bilan suring</div>
  <div id="ld"><div class="sp"></div><div id="ldt">Modellar yuklanmoqda…</div><button id="rt" hidden>Qayta urinish</button></div>
 </div>
 <div class="card">
- <div class="trow"><div id="time">—</div><button id="pp" aria-label="Animatsiyani to‘xtatish yoki boshlash">⏸</button></div>
- <div class="days" id="days"></div>
+ <div class="trow"><div id="time" hidden>—</div><button id="pp" aria-label="Animatsiyani to‘xtatish yoki boshlash">⏸</button><div class="days" id="days"></div></div>
  <input id="sl" type="range" min="0" max="39" value="0" aria-label="Vaqt">
  <div class="legend" id="leg"></div>
  <div class="lgt" id="lgt"></div>
@@ -163,12 +186,11 @@ input[type=range]{margin:2px 0;height:18px}
  <div class="mu" id="tvmsg"></div>
 </div>
 <div class="mapw">
- <div id="map2"></div>
+ <div id="map2"></div><div class="mh">Xaritani ikki barmoq bilan suring</div>
  <div id="ld2"><div class="sp"></div><div id="ldt2">Harorat yuklanmoqda…</div><button id="trt" hidden>Qayta urinish</button></div>
 </div>
 <div class="card">
- <div class="trow"><div class="tt" id="ttime">Ma’lumot kutilmoqda…</div><button id="tpp" hidden aria-label="Animatsiyani to‘xtatish yoki boshlash">⏸</button></div>
- <div class="days" id="tdays"></div>
+ <div class="trow"><div class="tt" id="ttime" hidden>—</div><button id="tpp" hidden aria-label="Animatsiyani to‘xtatish yoki boshlash">⏸</button><div class="days" id="tdays"></div></div>
  <input id="tsl" type="range" min="0" max="23" value="0" aria-label="Vaqt">
  <div class="legend" id="tleg"></div>
  <div class="lgt" id="tlgt"></div>
@@ -352,7 +374,7 @@ let preTok=0;
 function prerender(){const tok=++preTok;let n=0;(function step(){if(tok!==preTok||!D||n>=NF)return;getFrame((cur+n)%NF);n++;setTimeout(step,20)})()}
 
 // ================= XARITA =================
-const map=L.map('map',{zoomControl:true,attributionControl:true}).setView([41.0,64.5],6);
+const map=L.map('map',{zoomControl:false,attributionControl:true,dragging:!L.Browser.mobile}).setView([41.0,64.5],6);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Data © Open-Meteo · © @kuzatuv_meteo'}).addTo(map);
 map.createPane('lbl').classList.add('lbl');
 const BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -362,6 +384,8 @@ const pms=PROV.map(p=>({m:L.marker([p[1],p[2]],{pane:'lbl',interactive:false,key
 function pnUpdate(){const z=map.getZoom();pms.forEach(o=>{const e=o.m.getElement();if(e)e.style.display=z>=o.z?'':'none'})}
 map.on('zoomend',pnUpdate);pnUpdate();
 const tcC=L.control({position:'topright'});tcC.onAdd=()=>{const d=L.DomUtil.create('div','tc');d.id='tc';d.textContent='—';return d};tcC.addTo(map);
+const MSH=['yan','fev','mar','apr','may','iyn','iyl','avg','sen','okt','noy','dek'];
+const dcC=L.control({position:'topleft'});dcC.onAdd=()=>{const d=L.DomUtil.create('div','tc');d.id='dc';d.textContent='—';return d};dcC.addTo(map);L.control.zoom({position:'bottomright'}).addTo(map);
 const lgC=L.control({position:'bottomleft'});lgC.onAdd=()=>{const d=L.DomUtil.create('div','mlg');d.id='mlg';return d};lgC.addTo(map);
 // qor ikonchalari: shkala ranglarini yopmaydi (kichik, shaffof, bosilmaydi, yozuvlar ostida)
 map.createPane('snw').style.zIndex=440;
@@ -455,7 +479,7 @@ function setPoint(la,lo,name,zoom){
  pt=[la,lo];PTN=name||'Tanlangan nuqta';GEO='';
  if(marker)marker.remove();marker=L.marker([la,lo]).addTo(map);
  if(zoom)map.setView([la,lo],Math.max(map.getZoom(),8));
- marker.bindPopup('').openPopup();
+ marker.bindPopup($('info'),{maxWidth:340,minWidth:300,className:'mgp',autoPanPadding:[10,60]}).openPopup();marker.on('popupopen',()=>setTimeout(()=>refresh(),0));
  $('info').style.display='block';
  updWhere();
  calcPT();refresh();geo(la,lo)}
@@ -465,18 +489,17 @@ function refresh(){
  if(!D)return;
  const nk=nowK();
  $('time').innerHTML=label(cur).split(', ').pop()+'<small> UTC+5</small>'+(cur===nk?'<span class="nb">hozir</span>':'');
- const tc=$('tc');if(tc)tc.textContent=shortLabel(cur);
+ const tc=$('tc');if(tc)tc.innerHTML=p2(fr(cur).getUTCHours())+':00'+(cur===nk?'<span class="nb">hozir</span>':'');const dc=$('dc');if(dc){const a=fr(cur);dc.textContent=a.getUTCDate()+' '+MSH[a.getUTCMonth()]}
  const day=Math.floor(cur/8);document.querySelectorAll('#days button').forEach((b,i)=>b.classList.toggle('on',i===day));
  if(!pt)return;
  let html='<b>📍 '+PTN+'</b>'+(GEO?'<br>🏘 '+GEO.replace(/\n/g,'<br>'):'')+'<br>Koordinata: '+pt[0].toFixed(4)+', '+pt[1].toFixed(4)+'<br>';
  if(!PT||PT.out){html+='Bu nuqta prognoz hududidan tashqarida.';$('now').textContent='—';$('rng').textContent='';$('tot').textContent='';
-  if(marker&&marker.getPopup())marker.getPopup().setContent(html);draw(null);return}
+  $('tot').textContent='Bu nuqta prognoz hududidan tashqarida.';draw(null);return}
  const bars=barsFor(),v=bars[cur],st=PT.st,tm=window.mgTempAt?window.mgTempAt(pt[0],pt[1]):null,tv=mgVal(tm,base0()+cur*MG3H),tr=mgRng(tm);
  $('now').innerHTML=fmtMm(v)+' <small>mm / 3 soat</small>';
  $('rng').textContent=inten(v)+(isNaN(tv)?'':' · 🌡 '+mgDeg(tv));
  $('tot').textContent='3 kunlik jami ≈ '+fmtMm(st.sum)+' mm'+(tr?' · harorat '+mgDeg(tr[0])+' … '+mgDeg(tr[1]):'');
  html+='💧 '+shortLabel(cur)+': <b>≈ '+fmtMm(v)+' mm</b><br>'+inten(v)+(isNaN(tv)?'':'<br>🌡 '+mgDeg(tv));
- if(marker&&marker.getPopup())marker.getPopup().setContent(html);
  draw(tm)}
 function draw(tm){
  const c=$('chart');
@@ -844,7 +867,7 @@ let preTokT=0;
 function prerenderT(){const tok=++preTokT;let n=0;(function step(){if(tok!==preTokT||!T||n>=NF)return;frameT((cur2+n)%NF);n++;setTimeout(step,25)})()}
 
 // ---- xarita ----
-const m2=L.map('map2',{zoomControl:true,attributionControl:true}).setView([41.0,64.5],6);
+const m2=L.map('map2',{zoomControl:false,attributionControl:true,dragging:!L.Browser.mobile}).setView([41.0,64.5],6);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Data © Open-Meteo · © @kuzatuv_meteo'}).addTo(m2);
 m2.createPane('lbl').classList.add('lbl');
 const BL='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -854,6 +877,7 @@ const pms2=PROV.map(p=>({m:L.marker([p[1],p[2]],{pane:'lbl',interactive:false,ke
 function pnUpd2(){const z=m2.getZoom();pms2.forEach(o=>{const e=o.m.getElement();if(e)e.style.display=z>=o.z?'':'none'})}
 m2.on('zoomend',pnUpd2);pnUpd2();
 const tcC2=L.control({position:'topright'});tcC2.onAdd=()=>{const d=L.DomUtil.create('div','tc');d.id='tc2';d.textContent='—';return d};tcC2.addTo(m2);
+const dcC2=L.control({position:'topleft'});dcC2.onAdd=()=>{const d=L.DomUtil.create('div','tc');d.id='dc2';d.textContent='—';return d};dcC2.addTo(m2);L.control.zoom({position:'bottomright'}).addTo(m2);
 const lgC2=L.control({position:'bottomleft'});lgC2.onAdd=()=>{const d=L.DomUtil.create('div','mlg');d.id='mlg2';return d};lgC2.addTo(m2);
 
 // ---- legenda ----
@@ -905,7 +929,7 @@ function setPointT(la,lo,name,zoom){
  pt2=[la,lo];PTN2=name||'Tanlangan nuqta';
  if(mk2)mk2.remove();mk2=L.marker([la,lo]).addTo(m2);
  if(zoom)m2.setView([la,lo],Math.max(m2.getZoom(),8));
- mk2.bindPopup('').openPopup();
+ mk2.bindPopup($('tinfo'),{maxWidth:340,minWidth:300,className:'mgp',autoPanPadding:[10,60]}).openPopup();mk2.on('popupopen',()=>setTimeout(()=>refreshT(),0));
  $('tinfo').style.display='block';
  $('twhere').textContent='📍 '+PTN2+' · '+la.toFixed(4)+', '+lo.toFixed(4);
  calcT();refreshT()}
@@ -915,19 +939,18 @@ function refreshT(){
  if(!T)return;
  const nk=tnowK();
  $('ttime').innerHTML=tlabel(cur2).split(', ').pop()+'<small> UTC+5</small>'+(cur2===nk?'<span class="nb">hozir</span>':'');
- const tc=$('tc2');if(tc)tc.textContent=tshort(cur2);
+ const tc=$('tc2');if(tc)tc.innerHTML=p2(tfr(cur2).getUTCHours())+':00'+(cur2===nk?'<span class="nb">hozir</span>':'');const dc=$('dc2');if(dc){const a=tfr(cur2);dc.textContent=a.getUTCDate()+' '+MSH[a.getUTCMonth()]}
  const day=Math.floor(cur2/8);document.querySelectorAll('#tdays button').forEach((b,i)=>b.classList.toggle('on',i===day));
  if(!pt2)return;
  let html='<b>📍 '+PTN2+'</b><br>Koordinata: '+pt2[0].toFixed(4)+', '+pt2[1].toFixed(4)+'<br>';
  if(!PT2||PT2.out){html+='Bu nuqta prognoz hududidan tashqarida.';$('tnow').textContent='—';$('trng').textContent='';$('ttot').textContent='';
-  if(mk2&&mk2.getPopup())mk2.getPopup().setContent(html);drawT(null);return}
+  $('ttot').textContent='Bu nuqta prognoz hududidan tashqarida.';drawT(null);return}
  const bars=barsT(),v=bars[cur2],pm=mgPrecAt(pt2[0],pt2[1]),pv=mgVal(pm,tb0()+cur2*MG3H);
  $('tnow').innerHTML=fT(v)+' <small>C</small>';
  $('trng').textContent=isNaN(pv)?'':'💧 '+fmtMm(pv)+' mm / 3 soat · '+inten(pv);
  let lo=1e9,hi=-1e9;for(const x of bars){if(isNaN(x))continue;if(x<lo)lo=x;if(x>hi)hi=x}
  $('ttot').textContent='3 kunlik: eng past '+fT(lo)+' · eng yuqori '+fT(hi)+(pm?' · yog‘in jami ≈ '+fmtMm(pm.sum)+' mm':'');
  html+='🌡 '+tshort(cur2)+': <b>'+fT(v)+'C</b>'+(isNaN(pv)?'':'<br>💧 '+fmtMm(pv)+' mm / 3 soat');
- if(mk2&&mk2.getPopup())mk2.getPopup().setContent(html);
  drawT(pm)}
 function drawT(pm){
  const c=$('tchart');
@@ -1043,4 +1066,8 @@ addEventListener('resize',()=>{if(pt2)refreshT()});
 initT();
 })();
 
+
+// bir barmoq — sahifa scrolli; xarita 2 barmoq bilan suriladi
+if(L.Browser.mobile)document.querySelectorAll('.mapw').forEach(w=>{const h=w.querySelector('.mh'),mp=w.querySelector('#map,#map2');let tm;
+ mp.addEventListener('touchstart',e=>{if(e.touches.length===1){h.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>h.classList.remove('on'),1300)}else h.classList.remove('on')},{passive:true})});
 </script></body></html>
