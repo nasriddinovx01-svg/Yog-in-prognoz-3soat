@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="uz"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Meteo Map Uzbekistan — 3 kunlik yog‘in prognozi (multimodel)</title>
+<title>Meteo Map Uzbekistan — 3 kunlik yog‘in prognozi</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--bg:#0f2036;--card:#16304f;--tx:#eaf2fb;--mu:#9db3ca;--ac:#7cc0ff}
@@ -20,7 +20,9 @@ select{background:#3a4d66;font-weight:500}
 .mlg{background:#fffffff0;color:#12263a;padding:6px 8px 4px;border-radius:8px;font:600 10px system-ui;box-shadow:0 1px 4px #0004;width:190px}
 .mlg .s{height:10px;border-radius:3px}
 .mlg .mb+.mb{margin-top:6px}
-#vid{background:#7b4fc9}#dl{background:#178b52}
+#vid,#tvid{background:#7b4fc9}#dl,#tdl{background:#178b52}
+.mgdl{margin-top:10px;background:#2b6fb5;padding:11px 8px;font-size:.9rem;border-radius:10px}
+#tsec .mgdl{background:#df6630}
 .sn{transition:opacity .3s}
 .mlg .t{position:relative;height:12px;margin-top:2px}
 .mapw{position:relative;margin-top:8px}
@@ -49,6 +51,7 @@ input[type=range]{width:100%;margin:8px 0}
 .lgt span,.mlg .t span{position:absolute;top:0;white-space:nowrap}
 .lg{color:var(--mu);font-size:.8rem;text-align:center}
 canvas{width:100%;display:block}
+canvas.mg{height:300px}
 .mu{color:var(--mu);font-size:.85rem}
 .big{font-size:2rem;font-weight:800;color:var(--ac)}
 .big small{font-size:.9rem;font-weight:600;color:var(--mu)}
@@ -63,7 +66,7 @@ canvas{width:100%;display:block}
 /* ---- ixcham tugmalar (1-xarita) ---- */
 .btns{grid-template-columns:1fr 1fr;gap:6px;padding:4px 12px}
 .btns button,.btns select{padding:10px 8px;font-size:.88rem;border-radius:10px;text-overflow:ellipsis;min-width:0}
-.btns>#dl,.btns>.mu,.btns>#tmode{grid-column:1/-1}
+.btns>#dl,.btns>.mu,.btns>#tmode,.btns>#tvid,.btns>#tdl{grid-column:1/-1}
 .btns>.mu:empty{display:none}
 /* ---- 2-xarita: harorat ---- */
 .sec{margin-top:22px;border-top:1px solid #ffffff22;padding-top:6px}
@@ -91,7 +94,7 @@ canvas{width:100%;display:block}
 .mlg .blk{display:flex;gap:0;height:10px;overflow:hidden;border-radius:3px}
 .snw{background:none;border:0}.snw span{position:absolute;transform:translate(-50%,-50%);font-size:12px;line-height:1;color:#fff;opacity:.8;text-shadow:0 0 2px #1d4f91,0 0 3px #1d4f91,0 0 3px #1d4f91;pointer-events:none}
 </style></head><body>
-<header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · 4 model · 3 soatlik qadam</div></div></header>
+<header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · 3 soatlik qadam</div></div></header>
 <div class="btns">
  <button id="loc">📍 Lokatsiya</button>
  <select id="sel"><option value="">Hudud tanlang…</option></select>
@@ -118,12 +121,10 @@ canvas{width:100%;display:block}
  <div class="big" id="now">—</div>
  <div class="mu" id="rng"></div>
  <div class="mu" id="tot" style="margin-bottom:8px"></div>
- <canvas id="chart" width="700" height="320"></canvas>
- <div class="mu" style="margin-top:4px">Ustunlar — tanlangan hisob, chiziqlar — alohida modellar</div>
- <table class="mt" id="mt"></table>
+ <canvas id="chart" class="mg"></canvas>
+ <button class="mgdl" id="mgdl">🖼 Meteogrammani yuklab olish (PNG)</button>
 </div>
 <div class="mu" id="status" style="padding:6px 14px 0"></div>
-<div class="mu" style="padding:6px 14px 24px">Yog‘in 3 soatlik yig‘indi (mm). Xarita 19×37 to‘r qiymatlaridan silliq (bikubik, to‘r tugunlaridagi qiymatlarni o‘zgartirmaydigan va qo‘shni qiymatlardan oshib ketmaydigan) interpolyatsiya bilan chizilib, diskret sinflar bo‘yicha bo‘yaladi; aniq nuqta uchun xaritani bosing. Modellar: ECMWF IFS, ECMWF AIFS, DWD ICON, NOAA GFS. Ma’lumot: Open-Meteo.com (CC BY 4.0). Toshkent vaqti (UTC+5). © @kuzatuv_meteo</div>
 <section class="sec" id="tsec">
 <h2>🌡 3 KUNLIK HARORAT PROGNOZI</h2>
 <div class="sub">Median · 3 soatlik o‘rtacha · yangilanish 04:00 va 15:00 (Toshkent)</div>
@@ -131,6 +132,9 @@ canvas{width:100%;display:block}
  <button id="tloc">📍 Lokatsiya</button>
  <select id="tsel"><option value="">Hudud tanlang…</option></select>
  <select id="tmode" aria-label="Harorat hisoblash usuli"><option value="median">Median (barqaror baho)</option></select>
+ <button id="tvid">🎬 MP4 video</button>
+ <button id="tdl" hidden>⬇️ Saqlash</button>
+ <div class="mu" id="tvmsg"></div>
 </div>
 <div class="mapw">
  <div id="map2"></div>
@@ -149,9 +153,8 @@ canvas{width:100%;display:block}
  <div class="big" id="tnow">—</div>
  <div class="mu" id="trng"></div>
  <div class="mu" id="ttot" style="margin-bottom:8px"></div>
- <canvas id="tchart" width="700" height="320"></canvas>
- <div class="mu" style="margin-top:4px">Qalin chiziq — tanlangan hisob, ingichka chiziqlar — alohida modellar</div>
- <table class="mt" id="tmt"></table>
+ <canvas id="tchart" class="mg"></canvas>
+ <button class="mgdl" id="tmgdl">🖼 Meteogrammani yuklab olish (PNG)</button>
 </div>
 <div class="mu" id="tstatus" style="padding:6px 14px 0"></div>
 </section>
@@ -439,35 +442,79 @@ function refresh(){
  const day=Math.floor(cur/8);document.querySelectorAll('#days button').forEach((b,i)=>b.classList.toggle('on',i===day));
  if(!pt)return;
  let html='<b>📍 '+PTN+'</b>'+(GEO?'<br>🏘 '+GEO.replace(/\n/g,'<br>'):'')+'<br>Koordinata: '+pt[0].toFixed(4)+', '+pt[1].toFixed(4)+'<br>';
- if(!PT||PT.out){html+='Bu nuqta prognoz hududidan tashqarida.';$('now').textContent='—';$('rng').textContent='';$('tot').textContent='';$('mt').innerHTML='';
-  if(marker&&marker.getPopup())marker.getPopup().setContent(html);draw();return}
- const bars=barsFor(),v=bars[cur],st=PT.st,M=PT.per.length,n=st.n[cur],ag=Math.round(st.agree[cur]*n/100);
+ if(!PT||PT.out){html+='Bu nuqta prognoz hududidan tashqarida.';$('now').textContent='—';$('rng').textContent='';$('tot').textContent='';
+  if(marker&&marker.getPopup())marker.getPopup().setContent(html);draw(null);return}
+ const bars=barsFor(),v=bars[cur],st=PT.st,tm=window.mgTempAt?window.mgTempAt(pt[0],pt[1]):null,tv=mgVal(tm,base0()+cur*MG3H),tr=mgRng(tm);
  $('now').innerHTML=fmtMm(v)+' <small>mm / 3 soat</small>';
- $('rng').textContent=inten(v)+' · '+ag+'/'+n+' model yog‘in kutmoqda';
- let lo=1e9,hi=0;st.tot.forEach(t=>{if(t<lo)lo=t;if(t>hi)hi=t});
- $('tot').textContent='3 kunlik jami ≈ '+fmtMm(st.sum)+' mm (modellar orasida '+fmtMm(lo)+'–'+fmtMm(hi)+' mm)';
- html+='💧 '+shortLabel(cur)+': <b>≈ '+fmtMm(v)+' mm</b><br>'+inten(v);
+ $('rng').textContent=inten(v)+(isNaN(tv)?'':' · 🌡 '+mgDeg(tv));
+ $('tot').textContent='3 kunlik jami ≈ '+fmtMm(st.sum)+' mm'+(tr?' · harorat '+mgDeg(tr[0])+' … '+mgDeg(tr[1]):'');
+ html+='💧 '+shortLabel(cur)+': <b>≈ '+fmtMm(v)+' mm</b><br>'+inten(v)+(isNaN(tv)?'':'<br>🌡 '+mgDeg(tv));
  if(marker&&marker.getPopup())marker.getPopup().setContent(html);
- let t='<tr><th>Model</th><th>Hozir, mm</th><th>3 kun, mm</th></tr>';
- PT.per.forEach((s,i)=>{t+='<tr><td><i style="background:'+D.colors[i]+'"></i>'+D.names[i]+'</td><td>'+(isNaN(s[cur])?'—':fmtMm(s[cur]))+'</td><td>'+fmtMm(st.tot[i])+'</td></tr>'});
- $('mt').innerHTML=t;
- draw()}
-function draw(){
- const c=$('chart'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);
- if(!PT||PT.out||!D)return;
- const bars=barsFor(),per=PT.per,L0=40,B=26,T=10,R0=10;
- let mx=0;for(const v of bars)if(v>mx)mx=v;for(const s of per)for(const v of s)if(v>mx)mx=v;
- const top=[1,2,4,6,10,15,20,30,50,80,120,200].find(n=>n>=mx*1.08)||Math.ceil(mx*1.1);
- const X=i=>L0+(w-L0-R0)*(i+.5)/NF,Y=v=>T+(h-T-B)*(1-v/top);
- x.font='15px system-ui';x.lineWidth=1;
- for(let g=0;g<=4;g++){const v=top*g/4;x.strokeStyle='#ffffff22';x.beginPath();x.moveTo(L0,Y(v));x.lineTo(w-R0,Y(v));x.stroke();x.fillStyle='#9db3ca';x.fillText(v%1?v.toFixed(1):String(v),4,Y(v)+5)}
- for(let d=0;d*8<NF;d++){const xx=L0+(w-L0-R0)*d*8/NF,a=fr(d*8);x.strokeStyle='#ffffff30';x.beginPath();x.moveTo(xx,T);x.lineTo(xx,h-B);x.stroke();x.fillStyle='#9db3ca';x.fillText(a.getUTCDate()+'.'+p2(a.getUTCMonth()+1),xx+4,h-6)}
- const bw=(w-L0-R0)/NF*0.72,nk=nowK();
- bars.forEach((v,i)=>{if(!(v>0))return;const y=Y(v);x.fillStyle=i<nk?'#5fb3ff88':'#5fb3ff';x.fillRect(X(i)-bw/2,y,bw,Y(0)-y)});
- per.forEach((s,mi)=>{x.strokeStyle=D.colors[mi];x.globalAlpha=.85;x.lineWidth=1.6;x.beginPath();let pen=false;
-  s.forEach((v,i)=>{if(isNaN(v)){pen=false;return}pen?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v));pen=true});x.stroke()});
- x.globalAlpha=1;
- x.strokeStyle='#ff5a5a';x.lineWidth=1.5;x.beginPath();x.moveTo(X(cur),T);x.lineTo(X(cur),h-B);x.stroke()}
+ draw(tm)}
+function draw(tm){
+ const c=$('chart');
+ if(!PT||PT.out||!D){c._a=null;c.width=c.width;return}
+ drawMeteo(c,tm,{ms0:base0(),v:barsFor()},base0()+cur*MG3H)}
+
+// ================= METEOGRAMMA (harorat + yog‘in, tanlangan nuqta uchun; ikkala xaritada ham) =================
+const MG3H=3*36e5,mgDeg=v=>(Math.round(v*10)/10).toFixed(1)+'°';
+const mgVal=(s,ms)=>{if(!s)return NaN;const j=Math.round((ms-s.ms0)/MG3H);return j>=0&&j<s.v.length?s.v[j]:NaN};
+const mgRng=s=>{if(!s)return null;let a=1e9,b=-1e9;for(const x of s.v)if(!isNaN(x)){if(x<a)a=x;if(x>b)b=x}return a>b?null:[a,b]};
+function mgPrecAt(la,lo){if(!D)return null;const per=sample(la,lo);if(!per)return null;const st=stats(per);return{ms0:base0(),v:st.med,sum:st.sum}}
+const TCS=[[-25,57,81,169],[-12,73,148,207],[0,150,204,234],[6,219,230,131],[16,244,199,85],[26,234,130,54],[38,196,69,43]];
+function tcol(v){let i=0;while(i<TCS.length-2&&v>TCS[i+1][0])i++;const a=TCS[i],b=TCS[i+1],q=Math.max(0,Math.min(1,(v-a[0])/(b[0]-a[0])));return 'rgb('+[1,2,3].map(k=>Math.round(a[k]+(b[k]-a[k])*q)).join(',')+')'}
+// TS, PS: {ms0, v:Float32Array(3 soatlik)} yoki null; curMs — tanlangan kadr vaqti
+function drawMeteo(c,TS,PS,curMs){
+ c._a=[TS,PS,curMs];
+ const ser=[TS,PS].filter(Boolean),x=c.getContext('2d'),dpr=drawMeteo.dpr||window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+ c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);
+ if(!ser.length||W<60)return;
+ x.setTransform(dpr,0,0,dpr,0,0);
+ let s0=1e18,s1=0;for(const s of ser){s0=Math.min(s0,s.ms0);s1=Math.max(s1,s.ms0+s.v.length*MG3H)}
+ const N=Math.round((s1-s0)/MG3H),L0=34,R0=8,TP=8,XB=22,GAP=14,both=TS&&PS,av=H-TP-XB,
+  hT=TS?(both?Math.round((av-GAP)*.64):av):0,hP=PS?(both?av-GAP-hT:av):0,yP0=TP+hT+(both?GAP:0),
+  XL=i=>L0+(W-L0-R0)*i/N,X=i=>XL(i+.5),val=(s,i)=>mgVal(s,s0+i*MG3H),
+  nowI=Math.floor((Date.now()+5*36e5-s0)/MG3H),curI=Math.round((curMs-s0)/MG3H),
+  F='11px system-ui,sans-serif',MU='#9db3ca',halo=(s,px,py)=>{x.lineWidth=3;x.strokeStyle='rgba(15,32,54,.9)';x.strokeText(s,px,py);x.fillStyle='#fff';x.fillText(s,px,py)},
+  fut=fn=>{fn(.45);x.save();x.beginPath();x.rect(XL(nowI),0,W,H);x.clip();fn(1);x.restore();x.globalAlpha=1};
+ x.font=F;x.lineWidth=1;
+ for(let i=0;i<N;i++){const d=new Date(s0+i*MG3H);if(d.getUTCHours())continue;
+  if((i/8)%2===1){x.fillStyle='rgba(255,255,255,.04)';x.fillRect(XL(i),TP,XL(Math.min(N,i+8))-XL(i),av)}
+  x.strokeStyle='rgba(255,255,255,.2)';x.beginPath();x.moveTo(XL(i),TP);x.lineTo(XL(i),H-XB);x.stroke();
+  x.fillStyle=MU;x.textAlign='left';x.fillText(d.getUTCDate()+'.'+p2(d.getUTCMonth()+1)+' '+DS[d.getUTCDay()],XL(i)+4,H-6)}
+ if(TS){
+  const tv=Array.from({length:N},(_,i)=>val(TS,i)),vi=[];let lo=1e9,hi=-1e9;
+  tv.forEach((v,i)=>{if(!isNaN(v)){vi.push(i);if(v<lo)lo=v;if(v>hi)hi=v}});
+  if(!vi.length){lo=0;hi=10}
+  const st=hi-lo<=14?5:hi-lo<=30?10:20;lo=Math.floor((lo-1)/st)*st;hi=Math.ceil((hi+1)/st)*st;if(hi-lo<10)hi=lo+10;
+  const Y=v=>TP+hT*(1-(v-lo)/(hi-lo));
+  x.textAlign='left';x.lineWidth=1;
+  for(let g=lo;g<=hi;g+=st){x.strokeStyle=g===0?'#7cc0ffaa':'#ffffff22';x.setLineDash(g===0?[5,4]:[]);x.beginPath();x.moveTo(L0,Y(g));x.lineTo(W-R0,Y(g));x.stroke();x.fillStyle=MU;x.fillText(g+'°',2,Y(g)+4)}
+  x.setLineDash([]);
+  const gr=x.createLinearGradient(0,TP,0,TP+hT);for(let q=0;q<=10;q++)gr.addColorStop(q/10,tcol(hi-(hi-lo)*q/10));
+  const line=()=>{x.beginPath();vi.forEach((i,j)=>j?x.lineTo(X(i),Y(tv[i])):x.moveTo(X(i),Y(tv[i])))};
+  if(vi.length>1)fut(al=>{x.globalAlpha=al*.16;line();x.lineTo(X(vi[vi.length-1]),Y(lo));x.lineTo(X(vi[0]),Y(lo));x.closePath();x.fillStyle=gr;x.fill();
+   x.globalAlpha=al;line();x.strokeStyle=gr;x.lineWidth=3;x.lineJoin='round';x.stroke()});
+  x.textAlign='center';
+  for(let d=0;d*8<N;d++){let a=-1,b=-1;for(let i=d*8;i<Math.min(N,d*8+8);i++){if(isNaN(tv[i]))continue;if(a<0||tv[i]>tv[a])a=i;if(b<0||tv[i]<tv[b])b=i}
+   if(a<0)continue;
+   const mk=(i,up)=>{const px=Math.max(L0+12,Math.min(W-R0-12,X(i))),py=Y(tv[i]);
+    x.fillStyle='#fff';x.strokeStyle=tcol(tv[i]);x.lineWidth=2;x.beginPath();x.arc(X(i),py,3.5,0,7);x.fill();x.stroke();
+    x.font='bold 12px system-ui,sans-serif';halo(Math.round(tv[i])+'°',px,up?Math.max(TP+10,py-9):Math.min(TP+hT-3,py+17));x.font=F};
+   mk(a,true);if(b!==a&&tv[a]-tv[b]>=1)mk(b,false)}}
+ if(PS){
+  const pv=Array.from({length:N},(_,i)=>val(PS,i));let mx=0;for(const v of pv)if(v>mx)mx=v;
+  const top=[1,2,4,6,10,15,20,30,50,80,120,200].find(n=>n>=mx*1.2)||Math.ceil(mx*1.2),Y=v=>yP0+hP*(1-v/top);
+  x.textAlign='left';x.lineWidth=1;x.setLineDash([]);
+  for(const g of [0,top/2,top]){x.strokeStyle='#ffffff22';x.beginPath();x.moveTo(L0,Y(g));x.lineTo(W-R0,Y(g));x.stroke();x.fillStyle=MU;x.fillText(g%1?g.toFixed(1):String(g),2,Y(g)+4)}
+  x.font='10px system-ui,sans-serif';x.fillText('mm / 3 soat',L0+4,yP0+11);x.font=F;
+  const bw=(W-L0-R0)/N*.74;
+  fut(al=>{x.globalAlpha=al;x.fillStyle='#5fb3ff';pv.forEach((v,i)=>{if(!(v>=.05))return;const y=Y(Math.min(v,top));x.fillRect(X(i)-bw/2,y,bw,Math.max(1.5,Y(0)-y))})});
+  x.textAlign='center';x.font='bold 11px system-ui,sans-serif';
+  for(let d=0;d*8<N;d++){let a=-1;for(let i=d*8;i<Math.min(N,d*8+8);i++)if(pv[i]>=.3&&(a<0||pv[i]>pv[a]))a=i;if(a<0)continue;halo(fmtMm(pv[a]),X(a),Math.max(yP0+9,Y(pv[a])-3))}
+  x.font=F}
+ if(curI>=0&&curI<N){x.strokeStyle='#ff5a5a';x.lineWidth=1.5;x.beginPath();x.moveTo(X(curI),TP);x.lineTo(X(curI),H-XB);x.stroke()}}
+addEventListener('resize',()=>{if(pt)refresh()});
 
 // ================= BOSHQARUV =================
 {const s=$('mode');[['median','Median (barqaror baho)'],['mean','Modellar o‘rtachasi'],['max','Maksimum (eng nam variant)'],['agree','Model kelishuvi, %']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)})}
@@ -486,7 +533,7 @@ $('loc').onclick=()=>{
 function buildModes(){
  const s=$('mode'),old=MODE;s.innerHTML='';
  const add=(p,v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;p.appendChild(o)};
- add(s,'median','Median (barqaror baho)');add(s,'mean','Hamma modellar o‘rtachasi ('+D.data.length+' ta)');add(s,'max','Maksimum (eng nam variant)');add(s,'agree','Model kelishuvi, %');
+ add(s,'median','Median (barqaror baho)');add(s,'mean','Hamma modellar o‘rtachasi');add(s,'max','Maksimum (eng nam variant)');add(s,'agree','Model kelishuvi, %');
  const g=document.createElement('optgroup');g.label='Alohida model';D.names.forEach((n,i)=>add(g,'M'+i,n));s.appendChild(g);
  MODE=[...s.querySelectorAll('option')].some(o=>o.value===old)?old:'median';s.value=MODE}
 function buildDays(){
@@ -495,7 +542,7 @@ function buildDays(){
   b.onclick=()=>{stop();clearTimeout(resume);show(d*8);resume=setTimeout(start,8000)};el.appendChild(b)}}
 function statusLine(){
  const now=Date.now(),nx=nextSlot(now);
- $('status').textContent=D.names.length+' ta model · Open-Meteo · yangilangan: '+tzClock(D.saved)+' · keyingi yangilanish: '+tzClock(nx)+' (Toshkent)'+(D.stale?' · ⚠ eski ma’lumot ishlatilmoqda (so‘rov bajarilmadi)':'')}
+ $('status').textContent='Open-Meteo · yangilangan: '+tzClock(D.saved)+' · keyingi yangilanish: '+tzClock(nx)+' (Toshkent)'+(D.stale?' · ⚠ eski ma’lumot ishlatilmoqda (so‘rov bajarilmadi)':'')}
 function applyData(){
  buildModes();buildDays();$('sl').max=NF-1;FC={};updateLegend();statusLine();calcPT();
  const k=nowK();cur=k;show(k).then(()=>{refresh();prerender()});
@@ -568,7 +615,7 @@ function buildBG(logo,specs){
  drawLogo(c,logo,36,30,108);
  c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle='#eaf2fb';c.font='800 54px '+FONT;c.fillText('METEO MAP UZBEKISTAN',168,84);
  c.fillStyle='#9ed0ff';c.font='700 30px '+FONT;c.fillText(CH_NAME+'  ·  '+CH_TAG,168,124);
- c.fillStyle='#9db3ca';c.font='500 24px '+FONT;c.fillText('3 kunlik yog‘in prognozi · '+D.data.length+' model · 3 soatlik qadam',168,156);
+ c.fillStyle='#9db3ca';c.font='500 24px '+FONT;c.fillText('3 kunlik yog‘in prognozi · 3 soatlik qadam',168,156);
  let y=1066;for(const s of specs){drawLeg(c,s,40,y,1000);y+=110}
  c.fillStyle='rgba(255,255,255,.18)';c.fillRect(40,1262,1000,2);
  drawLogo(c,logo,40,1274,64);
@@ -636,12 +683,43 @@ async function exportVideo(){
   msg.textContent=mp4?'Tayyor. Logo va "'+CH_NAME+'" nomi har bir kadrda saqlangan.':'Brauzeringiz MP4 yozmadi — WebM tayyorlandi. Haqiqiy MP4 uchun Chrome/Edge (kompyuter yoki Android) dan foydalaning.';
  }catch(e){console.error(e);msg.textContent='Video tayyorlanmadi: '+(e&&e.message||e)}
  set('🎬 MP4 video');vBusy=false;if(was)start()}
-async function saveVideo(){
- if(!vBlob)return;
- const f=new File([vBlob],vFile,{type:vBlob.type});
+async function saveBlobFile(blob,name){
+ const f=new File([blob],name,{type:blob.type});
  if(/Android|iPhone|iPad/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Meteo Map Uzbekistan'});return}catch(e){if(e&&e.name==='AbortError')return}}
- const u=URL.createObjectURL(vBlob),a=document.createElement('a');a.href=u;a.download=vFile;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+async function saveVideo(){if(vBlob)return saveBlobFile(vBlob,vFile)}
 $('vid').onclick=exportVideo;$('dl').onclick=saveVideo;
+
+// ================= METEOGRAMMA PNG (logo va kanal nomi bilan) =================
+let mgBusy=false;
+async function exportMeteogram(o){
+ const src=$(o.cv),btn=$(o.btn);if(mgBusy||!src||!src._a)return;
+ mgBusy=true;const t0=btn.textContent;btn.textContent='⏳ Tayyorlanmoqda…';
+ const off=document.createElement('canvas');off.style.cssText='position:fixed;left:-9999px;top:0;width:520px;height:340px';document.body.appendChild(off);
+ try{
+  drawMeteo.dpr=4;drawMeteo(off,...src._a);delete drawMeteo.dpr;
+  const logo=await loadImg('logo.png'),W=1080,H=1200,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#17335a');g.addColorStop(1,'#0b1829');c.fillStyle=g;c.fillRect(0,0,W,H);
+  drawLogo(c,logo,36,30,108);c.textBaseline='alphabetic';c.textAlign='left';
+  c.fillStyle='#eaf2fb';c.font='800 54px '+FONT;c.fillText('METEO MAP UZBEKISTAN',168,84);
+  c.fillStyle='#9ed0ff';c.font='700 30px '+FONT;c.fillText(CH_NAME+'  ·  '+CH_TAG,168,124);
+  c.fillStyle='#9db3ca';c.font='500 24px '+FONT;c.fillText('Meteogramma · harorat va yog‘in · 3 soatlik qadam',168,156);
+  c.fillStyle='#eaf2fb';c.font='700 30px '+FONT;c.fillText($(o.where).textContent,40,222,1000);
+  c.fillStyle=o.accent;c.font='800 62px '+FONT;c.fillText($(o.now).textContent,40,294,1000);
+  c.fillStyle='#c9dbee';c.font='500 26px '+FONT;c.fillText($(o.rng).textContent,40,336,1000);
+  c.fillStyle='#9db3ca';c.font='500 24px '+FONT;c.fillText($(o.tot).textContent,40,374,1000);
+  c.save();rrect(c,30,396,1020,672,18);c.fillStyle='rgba(255,255,255,.07)';c.fill();c.strokeStyle='rgba(255,255,255,.14)';c.lineWidth=2;c.stroke();c.restore();
+  c.drawImage(off,40,404,1000,Math.round(1000*340/520));
+  c.fillStyle='#9db3ca';c.font='500 22px '+FONT;c.fillText('Qizil chiziq — tanlangan vaqt · xira qism — o‘tgan vaqt',40,1098);
+  c.fillStyle='rgba(255,255,255,.18)';c.fillRect(40,1118,1000,2);
+  drawLogo(c,logo,40,1128,56);
+  c.fillStyle='#fff';c.font='800 28px '+FONT;c.fillText(CH_NAME,114,1158);
+  c.fillStyle='#9db3ca';c.font='500 19px '+FONT;c.fillText(CH_TAG+' · Open-Meteo · ECMWF IFS/AIFS · ICON · GFS',114,1184);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw new Error('PNG yaratilmadi');
+  const d=new Date();await saveBlobFile(blob,o.file+'_'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())+'.png');
+ }catch(e){console.error(e);alert('Meteogramma saqlanmadi: '+(e&&e.message||e))}
+ delete drawMeteo.dpr;off.remove();btn.textContent=t0;mgBusy=false}
+$('mgdl').onclick=()=>exportMeteogram({cv:'chart',btn:'mgdl',where:'where',now:'now',rng:'rng',tot:'tot',accent:'#7cc0ff',file:'meteogramma_yogin'});
 
 init();
 </script>
@@ -801,6 +879,7 @@ function statsT(per){
   r.mean[k]=s/n;r.med[k]=n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2;r.max[k]=v[n-1];r.min[k]=v[0]}
  return r}
 function calcT(){if(!pt2||!T){PT2=null;return}const per=sampleT(pt2[0],pt2[1]);PT2=per?{per,st:statsT(per)}:{out:true}}
+window.mgTempAt=(la,lo)=>{if(!T)return null;const per=sampleT(la,lo);return per?{ms0:tb0(),v:statsT(per).med}:null};
 function barsT(){
  const m=/^M(\d+)$/.exec(MODE_T);if(m)return PT2.per[+m[1]];
  return MODE_T==='mean'?PT2.st.mean:MODE_T==='max'?PT2.st.max:MODE_T==='min'?PT2.st.min:PT2.st.med}
@@ -822,37 +901,20 @@ function refreshT(){
  const day=Math.floor(cur2/8);document.querySelectorAll('#tdays button').forEach((b,i)=>b.classList.toggle('on',i===day));
  if(!pt2)return;
  let html='<b>📍 '+PTN2+'</b><br>Koordinata: '+pt2[0].toFixed(4)+', '+pt2[1].toFixed(4)+'<br>';
- if(!PT2||PT2.out){html+='Bu nuqta prognoz hududidan tashqarida.';$('tnow').textContent='—';$('trng').textContent='';$('ttot').textContent='';$('tmt').innerHTML='';
-  if(mk2&&mk2.getPopup())mk2.getPopup().setContent(html);drawT();return}
- const bars=barsT(),v=bars[cur2],st=PT2.st;
+ if(!PT2||PT2.out){html+='Bu nuqta prognoz hududidan tashqarida.';$('tnow').textContent='—';$('trng').textContent='';$('ttot').textContent='';
+  if(mk2&&mk2.getPopup())mk2.getPopup().setContent(html);drawT(null);return}
+ const bars=barsT(),v=bars[cur2],pm=mgPrecAt(pt2[0],pt2[1]),pv=mgVal(pm,tb0()+cur2*MG3H);
  $('tnow').innerHTML=fT(v)+' <small>C</small>';
- $('trng').textContent='Modellar orasida: '+fT(st.min[cur2])+' … '+fT(st.max[cur2]);
+ $('trng').textContent=isNaN(pv)?'':'💧 '+fmtMm(pv)+' mm / 3 soat · '+inten(pv);
  let lo=1e9,hi=-1e9;for(const x of bars){if(isNaN(x))continue;if(x<lo)lo=x;if(x>hi)hi=x}
- $('ttot').textContent='3 kunlik: eng past '+fT(lo)+' · eng yuqori '+fT(hi);
- html+='🌡 '+tshort(cur2)+': <b>'+fT(v)+'C</b>';
+ $('ttot').textContent='3 kunlik: eng past '+fT(lo)+' · eng yuqori '+fT(hi)+(pm?' · yog‘in jami ≈ '+fmtMm(pm.sum)+' mm':'');
+ html+='🌡 '+tshort(cur2)+': <b>'+fT(v)+'C</b>'+(isNaN(pv)?'':'<br>💧 '+fmtMm(pv)+' mm / 3 soat');
  if(mk2&&mk2.getPopup())mk2.getPopup().setContent(html);
- let t='<tr><th>Model</th><th>Hozir</th><th>Min</th><th>Maks</th></tr>';
- PT2.per.forEach((s,i)=>{let a=1e9,b=-1e9;for(const x of s){if(isNaN(x))continue;if(x<a)a=x;if(x>b)b=x}
-  t+='<tr><td><i style="background:'+T.colors[i]+'"></i>'+T.names[i]+'</td><td>'+fT(s[cur2])+'</td><td>'+fT(a)+'</td><td>'+fT(b)+'</td></tr>'});
- $('tmt').innerHTML=t;
- drawT()}
-function drawT(){
- const c=$('tchart'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);
- if(!PT2||PT2.out||!T)return;
- const bars=barsT(),per=PT2.per,L0=48,B=26,Tp=10,R0=10;
- let lo=1e9,hi=-1e9;for(const s of per.concat([bars]))for(const v of s){if(isNaN(v))continue;if(v<lo)lo=v;if(v>hi)hi=v}
- if(lo>hi){lo=0;hi=1}
- lo=Math.floor((lo-1)/5)*5;hi=Math.ceil((hi+1)/5)*5;if(hi-lo<10)hi=lo+10;
- const X=i=>L0+(w-L0-R0)*(i+.5)/NF,Y=v=>Tp+(h-Tp-B)*(1-(v-lo)/(hi-lo));
- x.font='15px system-ui';x.lineWidth=1;
- for(let g=0;g<=4;g++){const v=lo+(hi-lo)*g/4;x.strokeStyle='#ffffff22';x.beginPath();x.moveTo(L0,Y(v));x.lineTo(w-R0,Y(v));x.stroke();x.fillStyle='#9db3ca';x.fillText(Math.round(v)+'°',4,Y(v)+5)}
- if(lo<0&&hi>0){x.strokeStyle='#7cc0ffaa';x.setLineDash([5,4]);x.beginPath();x.moveTo(L0,Y(0));x.lineTo(w-R0,Y(0));x.stroke();x.setLineDash([])}
- for(let d=0;d*8<NF;d++){const xx=L0+(w-L0-R0)*d*8/NF,a=tfr(d*8);x.strokeStyle='#ffffff30';x.beginPath();x.moveTo(xx,Tp);x.lineTo(xx,h-B);x.stroke();x.fillStyle='#9db3ca';x.fillText(a.getUTCDate()+'.'+p2(a.getUTCMonth()+1),xx+4,h-6)}
- const line=(s,col,wd,al)=>{x.strokeStyle=col;x.globalAlpha=al;x.lineWidth=wd;x.beginPath();let pen=false;
-  s.forEach((v,i)=>{if(isNaN(v)){pen=false;return}pen?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v));pen=true});x.stroke()};
- per.forEach((s,mi)=>line(s,T.colors[mi],1.4,.8));
- line(bars,'#ffffff',3.2,1);x.globalAlpha=1;
- x.strokeStyle='#ff5a5a';x.lineWidth=1.5;x.beginPath();x.moveTo(X(cur2),Tp);x.lineTo(X(cur2),h-B);x.stroke()}
+ drawT(pm)}
+function drawT(pm){
+ const c=$('tchart');
+ if(!PT2||PT2.out||!T){c._a=null;c.width=c.width;return}
+ drawMeteo(c,{ms0:tb0(),v:barsT()},pm,tb0()+cur2*MG3H)}
 
 // ---- boshqaruv ----
 for(const n in CITIES){const o=document.createElement('option');o.value=n;o.textContent=n;$('tsel').appendChild(o)}
@@ -869,7 +931,7 @@ $('tmode').onchange=e=>{MODE_T=e.target.value;FCT={};showT(cur2);prerenderT();re
 function buildModesT(){
  const s=$('tmode'),old=MODE_T;s.innerHTML='';
  const add=(p,v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;p.appendChild(o)};
- add(s,'median','Median (barqaror baho)');add(s,'mean','Modellar o‘rtachasi ('+T.data.length+' ta)');add(s,'max','Eng issiq variant');add(s,'min','Eng sovuq variant');
+ add(s,'median','Median (barqaror baho)');add(s,'mean','Modellar o‘rtachasi');add(s,'max','Eng issiq variant');add(s,'min','Eng sovuq variant');
  const g=document.createElement('optgroup');g.label='Alohida model';T.names.forEach((n,i)=>add(g,'M'+i,n));s.appendChild(g);
  MODE_T=[...s.querySelectorAll('option')].some(o=>o.value===old)?old:'median';s.value=MODE_T}
 function buildDaysT(){
@@ -878,7 +940,7 @@ function buildDaysT(){
   b.onclick=()=>{stopT();clearTimeout(resume2);showT(d*8);resume2=setTimeout(startT,8000)};el.appendChild(b)}}
 function statusT(){
  const nx=tNextSlot(Date.now());
- $('tstatus').textContent=T.names.length+' ta model · Open-Meteo · yangilangan: '+tzClock(T.saved)+' · keyingi yangilanish: '+tzClock(nx)+' (Toshkent)'+(T.stale?' · ⚠ eski ma’lumot ishlatilmoqda':'')}
+ $('tstatus').textContent='Open-Meteo · yangilangan: '+tzClock(T.saved)+' · keyingi yangilanish: '+tzClock(nx)+' (Toshkent)'+(T.stale?' · ⚠ eski ma’lumot ishlatilmoqda':'')}
 function applyT(){
  $('tpp').hidden=false;buildModesT();buildDaysT();$('tsl').max=NF-1;FCT={};legendT();statusT();calcT();
  const k=tnowK();cur2=k;showT(k).then(()=>{refreshT();prerenderT()})}
@@ -892,6 +954,64 @@ async function initT(){
  setTimeout(()=>{if(!playing2&&!resume2)startT()},900);
  tBusy=false}
 $('trt').onclick=initT;
+$('tmgdl').onclick=()=>exportMeteogram({cv:'tchart',btn:'tmgdl',where:'twhere',now:'tnow',rng:'trng',tot:'ttot',accent:'#ffb55c',file:'meteogramma_harorat'});
+
+// ================= VIDEO (MP4) — harorat xaritasi; logo va kanal nomi har kadrda =================
+let tvBusy=false,tvBlob=null,tvFile='';
+function buildBGT(logo,spec,sub){
+ const b=document.createElement('canvas');b.width=VW;b.height=VH;const c=b.getContext('2d');
+ const g=c.createLinearGradient(0,0,0,VH);g.addColorStop(0,'#17335a');g.addColorStop(1,'#0b1829');c.fillStyle=g;c.fillRect(0,0,VW,VH);
+ drawLogo(c,logo,36,30,108);
+ c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle='#eaf2fb';c.font='800 54px '+FONT;c.fillText('METEO MAP UZBEKISTAN',168,84);
+ c.fillStyle='#9ed0ff';c.font='700 30px '+FONT;c.fillText(CH_NAME+'  ·  '+CH_TAG,168,124);
+ c.fillStyle='#9db3ca';c.font='500 24px '+FONT;c.fillText(sub,168,156,880);
+ drawLeg(c,spec,40,1066,1000);
+ c.fillStyle='rgba(255,255,255,.18)';c.fillRect(40,1262,1000,2);
+ drawLogo(c,logo,40,1274,64);
+ c.fillStyle='#fff';c.font='800 30px '+FONT;c.fillText(CH_NAME,120,1306);
+ c.fillStyle='#9db3ca';c.font='500 20px '+FONT;c.fillText(CH_TAG+' · Open-Meteo · ECMWF IFS/AIFS · ICON · GFS',120,1334);
+ return b}
+function drawFrameT(c,P,kA,kB,t){
+ c.drawImage(P.bg,0,0);
+ c.save();c.beginPath();c.rect(0,MY,VW,HC);c.clip();
+ c.drawImage(P.base,0,MY);c.globalAlpha=OPT;c.drawImage(P.imgs[kA],0,MY,VW,HC);
+ if(t>0){c.globalAlpha=OPT*t;c.drawImage(P.imgs[kB],0,MY,VW,HC)}
+ c.globalAlpha=1;c.drawImage(P.ovr,0,MY);c.restore();
+ const k=t>.5?kB:kA;
+ c.textBaseline='alphabetic';
+ const sl=tshort(k);c.font='800 30px '+FONT;const tw=c.measureText(sl).width+32;
+ c.save();rrect(c,VW-tw-16,MY+16,tw,52,12);c.fillStyle='rgba(255,255,255,.94)';c.fill();c.restore();
+ c.fillStyle='#12263a';c.textAlign='center';c.fillText(sl,VW-tw/2-16,MY+52);
+ c.textAlign='left';c.fillStyle='#fff';c.font='800 38px '+FONT;c.fillText(tlabel(k),40,MY+HC+54);
+ const tx=40,tw2=1000,ty=MY+HC+78;
+ c.fillStyle='rgba(255,255,255,.16)';rrect(c,tx,ty,tw2,10,5);c.fill();
+ c.fillStyle='#ffb55c';rrect(c,tx,ty,Math.max(10,tw2*Math.min(1,(kA+t+.5)/NF)),10,5);c.fill();
+ c.font='600 22px '+FONT;
+ for(let d=0;d*8<NF;d++){const a=tfr(d*8);c.fillStyle='rgba(255,255,255,.4)';c.fillRect(tx+tw2*d*8/NF,ty-4,2,18);c.fillStyle='#9db3ca';c.textAlign='left';c.fillText(a.getUTCDate()+'.'+p2(a.getUTCMonth()+1)+' '+DS[a.getUTCDay()],tx+tw2*d*8/NF+6,ty+38)}}
+async function exportVideoT(){
+ if(tvBusy||vBusy||!T)return;tvBusy=true;const was=playing2;stopT();clearTimeout(resume2);
+ const btn=$('tvid'),msg=$('tvmsg'),set=x=>btn.textContent=x;$('tdl').hidden=true;tvBlob=null;msg.textContent='';
+ try{
+  set('⏳ Kadrlar tayyorlanmoqda…');
+  const imgs=[];for(let k=0;k<NF;k++){imgs[k]=await loadImg(frameT(k));await sleep(0)}
+  set('⏳ Xarita va logo tayyorlanmoqda…');
+  const logo=await loadImg('logo.png'),hx=(h,i)=>parseInt(h.substr(1+i*2,2),16);
+  const spec={t:'Harorat, °C (3 soatlik o‘rtacha)',cls:BC.slice(1,21).map(h=>[0,hx(h,0),hx(h,1),hx(h,2),255]),tk:[-20,-12,-4,0,4,12,20].map(v=>[(v+20)/40*100,String(v)])};
+  const mt=$('tmode').selectedOptions[0];
+  const P={imgs,base:await buildBase(),ovr:await buildOverlay(logo),bg:buildBGT(logo,spec,'3 kunlik harorat prognozi · '+(mt?mt.textContent:'Median'))};
+  const cv2=document.createElement('canvas');cv2.width=VW;cv2.height=VH;const c=cv2.getContext('2d');
+  const total=NF*VPER,at=i=>{const sg=Math.floor(i/VPER),j=i%VPER,kB=Math.min(sg+1,NF-1),t=j<VPER-VFADE||sg===NF-1?0:(j-(VPER-VFADE)+1)/(VFADE+1);drawFrameT(c,P,sg,kB,t)};
+  const onP=p=>set('⏳ Video kodlanmoqda… '+Math.round(p*100)+'%');
+  let blob;
+  if(window.VideoEncoder&&window.VideoFrame&&typeof Mp4Muxer!=='undefined'){try{blob=await encodeMP4(c,total,at,onP)}catch(e){console.warn('WebCodecs ishlamadi, zaxira usul:',e);blob=null}}
+  if(!blob){msg.textContent='Zaxira usul: video real vaqtda yoziladi (~'+Math.round(total/VFPS)+' soniya). Sahifani yopmang.';blob=await recordVideo(c,total,at,onP)}
+  const mp4=/mp4/.test(blob.type),d=new Date(),ymd=d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate());
+  tvBlob=blob;tvFile='meteo_harorat_uzbekistan_'+ymd+(mp4?'.mp4':'.webm');
+  $('tdl').textContent='⬇️ Saqlash ('+(blob.size/1048576).toFixed(1)+' MB, '+(mp4?'MP4':'WebM')+')';$('tdl').hidden=false;
+  msg.textContent=mp4?'Tayyor. Logo va "'+CH_NAME+'" nomi har bir kadrda saqlangan.':'Brauzeringiz MP4 yozmadi — WebM tayyorlandi. Haqiqiy MP4 uchun Chrome/Edge (kompyuter yoki Android) dan foydalaning.';
+ }catch(e){console.error(e);msg.textContent='Video tayyorlanmadi: '+(e&&e.message||e)}
+ set('🎬 MP4 video');tvBusy=false;if(was)startT()}
+$('tvid').onclick=exportVideoT;$('tdl').onclick=()=>{if(tvBlob)saveBlobFile(tvBlob,tvFile)};
 // Faqat statik temp.json ni tekshiradi (API ga murojaat yo‘q): 04:00/15:00 dan keyin yangisini oladi
 async function checkT(){
  if(tBusy||Date.now()-tTry<15*60e3)return;
@@ -903,6 +1023,7 @@ async function checkT(){
  tBusy=false}
 setInterval(checkT,5*60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkT()});
+addEventListener('resize',()=>{if(pt2)refreshT()});
 initT();
 })();
 
