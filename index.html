@@ -26,6 +26,7 @@ select{background:#3a4d66;font-weight:500}
 .mapw{position:relative;margin-top:8px}
 #map{height:62vh;min-height:380px}
 .leaflet-image-layer{transition:opacity .45s linear}
+.leaflet-tile-pane{filter:saturate(.6) brightness(1.04)}
 .leaflet-pane.lbl{z-index:450;pointer-events:none}
 .pn{background:none;border:0}
 .pn span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1 system-ui,sans-serif;color:#1b2a3a;letter-spacing:.2px;text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff,0 0 4px #fff}
@@ -110,7 +111,7 @@ const BOUNDS=[[36.99679506289477,55.998613833203024],[45.596891962756125,73.0010
 const LAT0=BOUNDS[0][0],LAT1=BOUNDS[1][0],LON0=BOUNDS[0][1],LON1=BOUNDS[1][1];
 const R=19,C=37,NP=R*C;      // 13×25 = 325 nuqta (~0.72°): sifat va limit o‘rtasida muvozanat
 const NF=24;                  // 40 kadr × 3 soat = 5 kun
-const MISS=65535,OP=0.95,CK='mm_prec_v7';
+const MISS=65535,OP=0.85,CK='mm_prec_v7';
 const CITIES={"Nukus":[42.46,59.61],"Urganch":[41.55,60.64],"Zarafshon":[41.57,64.20],"Toshkent":[41.30,69.24],"Guliston":[40.49,68.78],"Qo'qon":[40.53,70.94],"Samarqand":[39.65,66.96],"Shahrisabz":[39.06,66.83],"Qarshi":[38.86,65.79],"Termiz":[37.22,67.28]};
 const PROV=[["Qoraqalpog‘iston R.",43.4,59.6,5],["Xorazm",41.4,60.8,6],["Navoiy",41.5,64.6,6],["Buxoro",40.0,63.8,6],["Qashqadaryo",38.8,66.0,6],["Surxondaryo",37.9,67.6,6],["Samarqand",39.7,66.8,6],["Jizzax",40.2,67.9,6],["Sirdaryo",40.5,68.7,7],["Toshkent v.",41.3,69.9,7],["Namangan",41.0,71.5,7],["Andijon",40.75,72.3,7],["Farg‘ona",40.4,71.6,7]];
 
@@ -168,7 +169,7 @@ function shortLabel(k){const a=fr(k),b=fr(k+1);return a.getUTCDate()+'.'+p2(a.ge
 const nowK=()=>Math.max(0,Math.min(NF-1,Math.floor((Date.now()+5*36e5-base0())/(3*36e5))));
 
 // ================= MAYDON HISOBLARI =================
-let MODE='mean',FC={};
+let MODE='median',FC={};
 function fieldAt(k,mode){
  const f=new Float32Array(NP),M=D.data.length,mm=/^M(\d+)$/.exec(mode);
  if(mm){const a=D.data[+mm[1]];for(let p=0;p<NP;p++){const v=a[p*NF+k];f[p]=v===MISS?0:v/100}return f}
@@ -259,9 +260,8 @@ function prerender(){const tok=++preTok;let n=0;(function step(){if(tok!==preTok
 
 // ================= XARITA =================
 const map=L.map('map',{zoomControl:true,attributionControl:true}).setView([41.0,64.5],6);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:12,attribution:'Tiles © Esri · Data © Open-Meteo · © @kuzatuv_meteo'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Data © Open-Meteo · © @kuzatuv_meteo'}).addTo(map);
 map.createPane('lbl').classList.add('lbl');
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:12,pane:'lbl'}).addTo(map);
 const BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const ovs=[L.imageOverlay(BLANK,BOUNDS,{opacity:0,interactive:false}).addTo(map),L.imageOverlay(BLANK,BOUNDS,{opacity:0,interactive:false}).addTo(map)];
 const bo=L.imageOverlay('border.png',BOUNDS,{opacity:1,interactive:false}).addTo(map);bo.on('error',()=>bo.remove());
@@ -333,14 +333,35 @@ function calcPT(){
 function barsFor(){
  const m=/^M(\d+)$/.exec(MODE);if(m)return PT.per[+m[1]];
  return MODE==='median'?PT.st.med:MODE==='max'?PT.st.max:PT.st.mean}
+let GEO='',geoTok=0;const geoC={};
+function updWhere(){if(!pt)return;$('where').textContent='📍 '+PTN+' · '+pt[0].toFixed(4)+', '+pt[1].toFixed(4)+(GEO?' · '+GEO.replace(/\n/g,' · '):'')}
+async function geo(la,lo){
+ const tok=++geoTok,key=la.toFixed(4)+','+lo.toFixed(4);
+ if(geoC[key]){GEO=geoC[key];updWhere();refresh();return}
+ GEO='⏳ mahalla aniqlanmoqda…';updWhere();
+ await sleep(500);if(tok!==geoTok)return;
+ let txt='';
+ try{
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);
+  const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&addressdetails=1&accept-language=uz-Latn,uz,en&lat='+la+'&lon='+lo,{signal:ac.signal});clearTimeout(tm);
+  const j=await r.json(),a=j.address||{};
+  const mah=a.neighbourhood||a.quarter||a.suburb||a.residential||a.hamlet||'';
+  const place=a.city||a.town||a.village||a.municipality||'';
+  const dist=a.city_district||a.county||a.district||'';
+  const reg=a.state||a.region||'';
+  const rest=[mah?'':place,mah?place:'',dist,reg].filter((x,i,ar)=>x&&ar.indexOf(x)===i&&x!==mah).join(', ');
+  txt=mah?('Mahalla: '+mah+(rest?'\n'+rest:'')):((place&&!mah?'Aholi punkti: '+place:'Mahalla nomi OpenStreetMap’da topilmadi')+(rest&&rest!==place?'\n'+[dist,reg].filter(Boolean).join(', '):''))
+ }catch(e){console.error(e);txt='Mahalla nomini aniqlab bo‘lmadi'}
+ if(tok!==geoTok)return;
+ GEO=txt;geoC[key]=txt;updWhere();refresh()}
 function setPoint(la,lo,name,zoom){
- pt=[la,lo];PTN=name||'Tanlangan nuqta';
+ pt=[la,lo];PTN=name||'Tanlangan nuqta';GEO='';
  if(marker)marker.remove();marker=L.marker([la,lo]).addTo(map);
  if(zoom)map.setView([la,lo],Math.max(map.getZoom(),8));
  marker.bindPopup('').openPopup();
  $('info').style.display='block';
- $('where').textContent='📍 '+PTN+' · '+la.toFixed(4)+', '+lo.toFixed(4);
- calcPT();refresh()}
+ updWhere();
+ calcPT();refresh();geo(la,lo)}
 
 // ================= KO‘RINISH =================
 function refresh(){
@@ -350,7 +371,7 @@ function refresh(){
  const tc=$('tc');if(tc)tc.textContent=shortLabel(cur);
  const day=Math.floor(cur/8);document.querySelectorAll('#days button').forEach((b,i)=>b.classList.toggle('on',i===day));
  if(!pt)return;
- let html='<b>📍 '+PTN+'</b><br>Koordinata: '+pt[0].toFixed(4)+', '+pt[1].toFixed(4)+'<br>';
+ let html='<b>📍 '+PTN+'</b>'+(GEO?'<br>🏘 '+GEO.replace(/\n/g,'<br>'):'')+'<br>Koordinata: '+pt[0].toFixed(4)+', '+pt[1].toFixed(4)+'<br>';
  if(!PT||PT.out){html+='Bu nuqta prognoz hududidan tashqarida.';$('now').textContent='—';$('rng').textContent='';$('tot').textContent='';$('mt').innerHTML='';
   if(marker&&marker.getPopup())marker.getPopup().setContent(html);draw();return}
  const bars=barsFor(),v=bars[cur],st=PT.st,M=PT.per.length,n=st.n[cur],ag=Math.round(st.agree[cur]*n/100);
@@ -382,7 +403,7 @@ function draw(){
  x.strokeStyle='#ff5a5a';x.lineWidth=1.5;x.beginPath();x.moveTo(X(cur),T);x.lineTo(X(cur),h-B);x.stroke()}
 
 // ================= BOSHQARUV =================
-{const s=$('mode');[['mean','Modellar o‘rtachasi'],['median','Median (barqaror baho)'],['max','Maksimum (eng nam variant)'],['agree','Model kelishuvi, %']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)})}
+{const s=$('mode');[['median','Median (barqaror baho)'],['mean','Modellar o‘rtachasi'],['max','Maksimum (eng nam variant)'],['agree','Model kelishuvi, %']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)})}
 for(const n in CITIES){const o=document.createElement('option');o.value=n;o.textContent=n;$('sel').appendChild(o)}
 $('sel').onchange=e=>{const c=CITIES[e.target.value];if(c)setPoint(c[0],c[1],e.target.value,true)};
 $('sl').oninput=e=>{stop();show(+e.target.value);clearTimeout(resume);resume=setTimeout(start,6000)};
@@ -398,9 +419,9 @@ $('loc').onclick=()=>{
 function buildModes(){
  const s=$('mode'),old=MODE;s.innerHTML='';
  const add=(p,v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;p.appendChild(o)};
- add(s,'mean','Hamma modellar o‘rtachasi ('+D.data.length+' ta)');add(s,'median','Median (barqaror baho)');add(s,'max','Maksimum (eng nam variant)');add(s,'agree','Model kelishuvi, %');
+ add(s,'median','Median (barqaror baho)');add(s,'mean','Hamma modellar o‘rtachasi ('+D.data.length+' ta)');add(s,'max','Maksimum (eng nam variant)');add(s,'agree','Model kelishuvi, %');
  const g=document.createElement('optgroup');g.label='Alohida model';D.names.forEach((n,i)=>add(g,'M'+i,n));s.appendChild(g);
- MODE=[...s.querySelectorAll('option')].some(o=>o.value===old)?old:'mean';s.value=MODE}
+ MODE=[...s.querySelectorAll('option')].some(o=>o.value===old)?old:'median';s.value=MODE}
 function buildDays(){
  const el=$('days');el.innerHTML='';
  for(let d=0;d<NF/8;d++){const a=fr(d*8),b=document.createElement('button');b.innerHTML=a.getUTCDate()+'.'+p2(a.getUTCMonth()+1)+'<br>'+DS[a.getUTCDay()];
@@ -449,15 +470,16 @@ async function buildBase(){
  const x0=wx(LON0),x1=wx(LON1),y0=wy(LAT1),y1=wy(LAT0),tmp=document.createElement('canvas');tmp.width=Math.ceil(x1-x0);tmp.height=Math.ceil(y1-y0);
  const t=tmp.getContext('2d'),jobs=[];let ok=0;
  for(let ty=Math.floor(y0/T);ty<=Math.floor(y1/T);ty++)for(let tx=Math.floor(x0/T);tx<=Math.floor(x1/T);tx++)
-  jobs.push(loadImg('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/'+Z+'/'+ty+'/'+tx,true).then(im=>{if(im){t.drawImage(im,tx*T-x0,ty*T-y0);ok++}}));
+  jobs.push(loadImg('https://tile.openstreetmap.org/'+Z+'/'+tx+'/'+ty+'.png',true).then(im=>{if(im){t.drawImage(im,tx*T-x0,ty*T-y0);ok++}}));
  await Promise.race([Promise.all(jobs),sleep(10000)]);
- if(ok>0)c.drawImage(tmp,0,0,tmp.width,tmp.height,0,0,VW,HC);
+ if(ok>0){c.filter='saturate(.6) brightness(1.04)';c.drawImage(tmp,0,0,tmp.width,tmp.height,0,0,VW,HC);c.filter='none'}
  return cvb}
 async function buildOverlay(logo){
  const cvo=document.createElement('canvas');cvo.width=VW;cvo.height=HC;const c=cvo.getContext('2d');
  const b=await loadImg('border.png');if(b)c.drawImage(b,0,0,VW,HC);
  c.textAlign='center';c.textBaseline='middle';c.font='700 17px '+FONT;c.lineJoin='round';
  for(const p of PROV){const x=(p[2]-LON0)/(LON1-LON0)*VW,y=(YMAX-merc(p[1]))/(YMAX-YMIN)*HC;c.lineWidth=4;c.strokeStyle='rgba(255,255,255,.95)';c.strokeText(p[0],x,y);c.fillStyle='#1b2a3a';c.fillText(p[0],x,y)}
+ c.textAlign='left';c.textBaseline='alphabetic';c.font='500 15px '+FONT;c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.9)';c.strokeText('© OpenStreetMap contributors',12,HC-12);c.fillStyle='#333';c.fillText('© OpenStreetMap contributors',12,HC-12);
  // suv belgisi: logo + kanal nomi xaritaning pastki o‘ng burchagida
  const bw=330,bh=72,bx=VW-bw-16,by=HC-bh-16;
  c.save();rrect(c,bx,by,bw,bh,16);c.fillStyle='rgba(15,32,54,.82)';c.fill();c.restore();
