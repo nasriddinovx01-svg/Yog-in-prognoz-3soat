@@ -97,7 +97,7 @@ const MODELS=[
  ['gfs_global','NOAA GFS','#ffb54c']];
 // Barcha modellar yangilanib bo‘lgan qulay vaqtlar (UTC): 09:30 va 21:30 = Toshkent 14:30 va 02:30
 // (00z va 12z yugurishlari; eng kech model UKMO/ECMWF ~7–8 soatda tayyor bo‘ladi)
-const UPD_UTC=[2,9.5,21.5];
+const UPD_UTC=[140,540,1290]; // UTC daqiqa: Toshkent 07:20, 14:00, 02:30
 const BOUNDS=[[36.99679506289477,55.998613833203024],[45.596891962756125,73.00102100883107]];
 const LAT0=BOUNDS[0][0],LAT1=BOUNDS[1][0],LON0=BOUNDS[0][1],LON1=BOUNDS[1][1];
 const R=19,C=37,NP=R*C;      // 13×25 = 325 nuqta (~0.72°): sifat va limit o‘rtasida muvozanat
@@ -134,7 +134,7 @@ const inten=v=>v<0.1?'yog‘in kutilmaydi':v<0.5?'juda kuchsiz yog‘in':v<2?'ku
 
 // ================= YANGILANISH JADVALI =================
 function slots(now){const d=new Date(now),day=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()),a=[];
- for(let i=-1;i<=1;i++)for(const h of UPD_UTC)a.push(day+i*864e5+h*36e5);return a.sort((x,y)=>x-y)}
+ for(let i=-1;i<=1;i++)for(const h of UPD_UTC)a.push(day+i*864e5+h*6e4);return a.sort((x,y)=>x-y)}
 const lastSlot=n=>{const s=slots(n).filter(x=>x<=n);return s[s.length-1]};
 const nextSlot=n=>slots(n).find(x=>x>n);
 
