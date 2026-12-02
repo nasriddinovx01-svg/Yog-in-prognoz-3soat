@@ -1,0 +1,32 @@
+# FAQAT HARORAT (temp.json). Yog'in (data.json) workflow'iga tegmaydi.
+name: harorat-prognozi
+on:
+  schedule:
+    - cron: '30 12 * * *'   # 17:30 Toshkent — boshlang'ich (faqat temp.json yo'q bo'lsa)
+    - cron: '0 10 * * *'    # 15:00 Toshkent
+    - cron: '0 23 * * *'    # 04:00 Toshkent
+  workflow_dispatch:
+  push:
+    paths: ['fetch_harorat.py', '.github/workflows/harorat.yml']   # fayl yuklanishi bilan darhol ishga tushadi
+permissions:
+  contents: write
+concurrency: harorat-prognozi
+jobs:
+  harorat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Harorat prognozini olish
+        env:
+          OPENMETEO_KEY: ${{ secrets.OPENMETEO_KEY }}
+        run: python3 fetch_harorat.py ${{ github.event.schedule == '30 12 * * *' && '--only-if-missing' || '' }}
+      - name: Natijani tekshirish
+        run: ls -la temp.json
+      - name: Faqat temp.json ni saqlash
+        run: |
+          git config user.name "meteo-bot"; git config user.email "bot@users.noreply.github.com"
+          git add temp.json
+          git diff --cached --quiet && exit 0
+          git commit -m "temp.json yangilandi"
+          git pull --rebase origin ${{ github.ref_name }}
+          git push
