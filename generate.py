@@ -18,7 +18,7 @@ R, C, NF = 19, 37, 24
 NP = R * C
 LAT0, LON0, LAT1, LON1 = 36.99679506289477, 55.998613833203024, 45.596891962756125, 73.00102100883107
 MISS = 65535
-UPD_MIN = [140, 540, 1290]           # UTC daqiqa: 02:20, 09:00, 21:30 = Toshkent 07:20, 14:00, 02:30
+UPD_MIN = [180, 540]                 # UTC daqiqa: 03:00, 09:00 = Toshkent 08:00, 14:00
 MODELS = ["ecmwf_ifs025", "ecmwf_aifs025_single", "icon_global", "gfs_global"]
 
 PER_MIN = int(os.environ.get("PER_MIN", 500))   # daqiqasiga chaqiruv (limit 600)
