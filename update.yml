@@ -1,9 +1,9 @@
 name: update-data
 on:
   schedule:
-    - cron: '25 2 * * *'   # Toshkent 07:25 (slot 07:20)
+    - cron: '45 2 2 12 *'  # SINOV: 2-dekabr Toshkent 07:45 (bir martalik, keyin o'chiring)
+    - cron: '5 3 * * *'    # Toshkent 08:05 (slot 08:00)
     - cron: '5 9 * * *'    # Toshkent 14:05 (slot 14:00)
-    - cron: '35 21 * * *'  # Toshkent 02:35 (slot 02:30)
   workflow_dispatch:
 permissions:
   contents: write
