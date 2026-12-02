@@ -92,10 +92,12 @@ canvas{width:100%;display:block}
 // [model kodi, nomi, chiziq rangi]. Ishlamaydigan model avtomatik tashlab ketiladi.
 const MODELS=[
  ['ecmwf_ifs025','ECMWF IFS','#4cc3ff'],
- ['icon_global','DWD ICON','#2ed3a0']];
+ ['ecmwf_aifs025_single','ECMWF AIFS','#b48cff'],
+ ['icon_global','DWD ICON','#2ed3a0'],
+ ['gfs_global','NOAA GFS','#ffb54c']];
 // Barcha modellar yangilanib bo‘lgan qulay vaqtlar (UTC): 09:30 va 21:30 = Toshkent 14:30 va 02:30
 // (00z va 12z yugurishlari; eng kech model UKMO/ECMWF ~7–8 soatda tayyor bo‘ladi)
-const UPD_UTC=[9.5,21.5];
+const UPD_UTC=[2,9.5,21.5];
 const BOUNDS=[[36.99679506289477,55.998613833203024],[45.596891962756125,73.00102100883107]];
 const LAT0=BOUNDS[0][0],LAT1=BOUNDS[1][0],LON0=BOUNDS[0][1],LON1=BOUNDS[1][1];
 const R=19,C=37,NP=R*C;      // 13×25 = 325 nuqta (~0.72°): sifat va limit o‘rtasida muvozanat
@@ -394,7 +396,7 @@ async function checkSlot(){
  if(loading||!D||Date.now()-lastTry<15*60e3)return;
  if(D.slot===lastSlot(Date.now())&&!D.stale)return;
  loading=true;
- try{await ensureData(false);const was=playing;applyData();$('ld').hidden=true;if(was)start()}catch(e){console.error(e)}
+ try{const old=D.saved;await ensureData(false);if(D.saved!==old){const was=playing;applyData();$('ld').hidden=true;if(was)start()}else statusLine()}catch(e){console.error(e)}
  loading=false}
 setInterval(checkSlot,5*60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkSlot()});
