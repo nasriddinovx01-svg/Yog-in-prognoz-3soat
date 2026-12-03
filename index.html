@@ -346,9 +346,9 @@ function contours(F,levels){
     else if(P.length===4){cx.moveTo(P[0][0],P[0][1]);cx.lineTo(P[3][0],P[3][1]);cx.moveTo(P[1][0],P[1][1]);cx.lineTo(P[2][0],P[2][1])}
     if(P.length>=2&&P[0][0]>80&&P[0][0]<WC-80&&P[0][1]>50&&P[0][1]<HC-40)cand.push(P[0])}}
   cx.stroke();
-  cx.font='800 27px system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';
-  for(const p of pickLabels(cand,3,300)){const t=String(lev);
-   cx.lineWidth=7;cx.strokeStyle='rgba(18,30,52,.92)';cx.strokeText(t,p[0],p[1]);cx.fillStyle='#fff';cx.fillText(t,p[0],p[1])}}
+  cx.font='800 19px system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';
+  for(const p of pickLabels(cand,3,260)){const t=String(lev);
+   cx.lineWidth=5;cx.strokeStyle='rgba(18,30,52,.9)';cx.strokeText(t,p[0],p[1]);cx.fillStyle='#fff';cx.fillText(t,p[0],p[1])}}
  cx.restore()}
 function paint(f,rn,sn,agree){
  smooth(f,fpR);const hs=!!rn;if(hs){smooth(sn,fpS);smooth(rn,fpN)}
@@ -894,9 +894,9 @@ function contoursT(F,lo,hi){
     else if(P.length===4){c.moveTo(P[0][0],P[0][1]);c.lineTo(P[3][0],P[3][1]);c.moveTo(P[1][0],P[1][1]);c.lineTo(P[2][0],P[2][1])}
     if(lev%4===0&&P.length>=2&&P[0][0]>80&&P[0][0]<WC-80&&P[0][1]>50&&P[0][1]<HC-40)cand.push(P[0])}}
   c.stroke();
-  if(lev%4===0){c.font='800 27px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
-   for(const p of pickLabels(cand,3,300)){const t=lev+'°';
-    c.lineWidth=7;c.strokeStyle='rgba(255,255,255,.95)';c.strokeText(t,p[0],p[1]);c.fillStyle=lev===0?'#0d3b9e':'#1a1a24';c.fillText(t,p[0],p[1])}}}
+  if(lev%4===0){c.font='800 19px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
+   for(const p of pickLabels(cand,3,260)){const t=lev+'°';
+    c.lineWidth=5;c.strokeStyle='rgba(255,255,255,.95)';c.strokeText(t,p[0],p[1]);c.fillStyle=lev===0?'#0d3b9e':'#1a1a24';c.fillText(t,p[0],p[1])}}}
  c.restore()}
 function paintT(f){
  smooth(f,FT);
