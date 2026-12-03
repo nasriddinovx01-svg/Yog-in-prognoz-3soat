@@ -143,6 +143,9 @@ input[type=range]{margin:2px 0;height:18px}
 #pp,#tpp{width:34px;height:34px;font-size:13px}
 .days button{padding:3px 2px!important}
 .card{padding:6px 10px}
+
+.thd{background:none;border:0}.thd span{position:absolute;transform:translate(-50%,-50%);font-size:24px;line-height:1;color:#ffd400;text-shadow:0 0 2px #3a2600,0 0 3px #3a2600,0 0 4px #3a2600,0 0 5px #3a2600;pointer-events:none}
+.snw span{font-size:14px!important;opacity:.9!important}
 </style></head><body>
 <header><img src="logo.png" alt="Logo" title="logo.png"><div><h1>METEO MAP UZBEKISTAN</h1><div class="sub">3 kunlik yog‘in prognozi · 3 soatlik qadam</div></div></header>
 <div class="btns">
@@ -324,12 +327,13 @@ function smooth(f,out){
    const c1=ci[px*4+1],c2=ci[px*4+2],p=f[r1+c1],q2=f[r1+c2],s=f[r2+c1],t=f[r2+c2];
    const lo=Math.min(p,q2,s,t),hi=Math.max(p,q2,s,t);
    out[py*WC+px]=v<lo?lo:v>hi?hi:v}}}
+function pickLabels(cand,maxN,minD){const out=[];for(const p of cand){if(out.length>=maxN)break;let ok=true;for(const q of out){const dx=p[0]-q[0],dy=p[1]-q[1];if(dx*dx+dy*dy<minD*minD){ok=false;break}}if(ok)out.push(p)}return out}
 function contours(F,levels){
  const S=3,nx=Math.floor((WC-1)/S),ny=Math.floor((HC-1)/S);
- cx.save();cx.strokeStyle='rgba(255,255,255,.88)';cx.lineWidth=1.3;cx.lineCap='round';
- cx.font='bold 15px system-ui';cx.fillStyle='#fff';cx.shadowColor='#172033';cx.shadowBlur=3;
+ cx.save();cx.lineCap='round';cx.lineJoin='round';
  for(const lev of levels){
-  cx.beginPath();let lab=null;
+  cx.strokeStyle='rgba(255,255,255,.9)';cx.lineWidth=1.6;
+  cx.beginPath();const cand=[];
   for(let j=0;j<ny;j++){const y0=j*S;
    for(let i=0;i<nx;i++){const x0=i*S,a=F[y0*WC+x0],b=F[y0*WC+x0+S],c=F[(y0+S)*WC+x0+S],d=F[(y0+S)*WC+x0];
     const A=a>=lev,B=b>=lev,Cc=c>=lev,Dd=d>=lev;if(A===B&&B===Cc&&Cc===Dd)continue;
@@ -340,9 +344,11 @@ function contours(F,levels){
     if(A!==Dd){const t=(lev-a)/(d-a);P.push([x0,y0+t*S])}
     if(P.length===2){cx.moveTo(P[0][0],P[0][1]);cx.lineTo(P[1][0],P[1][1])}
     else if(P.length===4){cx.moveTo(P[0][0],P[0][1]);cx.lineTo(P[3][0],P[3][1]);cx.moveTo(P[1][0],P[1][1]);cx.lineTo(P[2][0],P[2][1])}
-    if(!lab&&P.length>=2&&P[0][0]>70&&P[0][0]<WC-50&&P[0][1]>40&&P[0][1]<HC-20)lab=P[0]}}
+    if(P.length>=2&&P[0][0]>80&&P[0][0]<WC-80&&P[0][1]>50&&P[0][1]<HC-40)cand.push(P[0])}}
   cx.stroke();
-  if(lab)cx.fillText(String(lev),lab[0]+4,lab[1]-4)}
+  cx.font='800 27px system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';
+  for(const p of pickLabels(cand,3,300)){const t=String(lev);
+   cx.lineWidth=7;cx.strokeStyle='rgba(18,30,52,.92)';cx.strokeText(t,p[0],p[1]);cx.fillStyle='#fff';cx.fillText(t,p[0],p[1])}}
  cx.restore()}
 function paint(f,rn,sn,agree){
  smooth(f,fpR);const hs=!!rn;if(hs){smooth(sn,fpS);smooth(rn,fpN)}
@@ -358,8 +364,14 @@ function paint(f,rn,sn,agree){
  contours(fpR,agree?[25,50,75]:LVL);
  return any}
 const hasSnow=()=>!!(D&&D.snow&&D.snow.length&&D.rain&&D.rain.length);
-const FSN={},SI={};
-function snowPts(rn,sn){const a=[];if(!rn||!sn)return a;for(let r=0;r<R;r+=2)for(let c=0;c<C;c+=2){const q=r*C+c;if(sn[q]>=0.1&&sn[q]>rn[q])a.push([LAT0+r*(LAT1-LAT0)/(R-1),LON0+c*(LON1-LON0)/(C-1)])}return a}
+const FSN={},SNA={};
+const bil=(f,gr,gc)=>{const r0=Math.min(R-2,Math.floor(gr)),c0=Math.min(C-2,Math.floor(gc)),ty=gr-r0,tx=gc-c0;return f[r0*C+c0]*(1-ty)*(1-tx)+f[r0*C+c0+1]*(1-ty)*tx+f[(r0+1)*C+c0]*ty*(1-tx)+f[(r0+1)*C+c0+1]*ty*tx};
+// s — to‘r qadami (katak birligida); kichik s = zichroq. bnd berilsa faqat ko‘rinadigan hudud
+function snowPtsZ(rn,sn,s,bnd){const a=[];if(!rn||!sn)return a;const dLa=(LAT1-LAT0)/(R-1),dLo=(LON1-LON0)/(C-1);
+ for(let gr=0;gr<=R-1+1e-6&&a.length<700;gr+=s)for(let gc=0;gc<=C-1+1e-6;gc+=s){
+  const la=LAT0+gr*dLa,lo=LON0+gc*dLo;if(bnd&&!bnd.contains([la,lo]))continue;
+  const sv=bil(sn,gr,gc);if(sv>=0.1&&sv>bil(rn,gr,gc))a.push([la,lo]);if(a.length>=700)break}
+ return a}
 function snowRain(k){
  const rn=new Float32Array(NP),sn=new Float32Array(NP),mm=/^M(\d+)$/.exec(MODE),ids=mm?[+mm[1]]:D.snow.map((_,i)=>i);
  for(let p=0;p<NP;p++){let a=0,b=0,n=0;for(const m of ids){const x=D.snow[m][p*NF+k],y=D.rain[m][p*NF+k];if(x===MISS||y===MISS)continue;a+=x/100;b+=y/100;n++}if(n){sn[p]=a/n;rn[p]=b/n}}
@@ -368,7 +380,7 @@ function getFrame(k){
  if(FC[k])return FC[k];
  const ag=MODE==='agree',f=fieldAt(k,MODE);let rn=null,sn=null;
  if(!ag&&hasSnow())[rn,sn]=snowRain(k);
- FSN[k]=paint(f,rn,sn,ag);SI[k]=ag?[]:snowPts(rn,sn);
+ FSN[k]=paint(f,rn,sn,ag);SNA[k]=(ag||!rn)?null:[rn,sn];
  return FC[k]=cv.toDataURL('image/png')}
 let preTok=0;
 function prerender(){const tok=++preTok;let n=0;(function step(){if(tok!==preTok||!D||n>=NF)return;getFrame((cur+n)%NF);n++;setTimeout(step,20)})()}
@@ -390,7 +402,29 @@ const lgC=L.control({position:'bottomleft'});lgC.onAdd=()=>{const d=L.DomUtil.cr
 // qor ikonchalari: shkala ranglarini yopmaydi (kichik, shaffof, bosilmaydi, yozuvlar ostida)
 map.createPane('snw').style.zIndex=440;
 const snL=L.layerGroup().addTo(map);
-function snowIcons(k){snL.clearLayers();for(const q of (SI[k]||[]))L.marker(q,{pane:'snw',interactive:false,keyboard:false,icon:L.divIcon({className:'snw',html:'<span>❄</span>',iconSize:[0,0]})}).addTo(snL)}
+function snowIcons(k){snL.clearLayers();const q=SNA[k];if(!q)return;
+ const z=map.getZoom(),dLo=(LON1-LON0)/(C-1),s=Math.max(.12,Math.min(2,56*360/(256*Math.pow(2,z))/dLo));
+ for(const p of snowPtsZ(q[0],q[1],s,map.getBounds().pad(.15)))L.marker(p,{pane:'snw',interactive:false,keyboard:false,icon:L.divIcon({className:'snw',html:'<span>❄</span>',iconSize:[0,0]})}).addTo(snL)}
+map.on('zoomend moveend',()=>{try{if(D){snowIcons(cur);thunderIcons(cur)}}catch(e){}});
+// ---- momaqaldiroq (Open-Meteo: weather_code ≥95 yoki CAPE) ----
+map.createPane('thd').style.zIndex=445;
+const thL=L.layerGroup().addTo(map);let TH=null;
+function thunderIcons(k){thL.clearLayers();if(!TH||!TH[k])return;for(const p of TH[k])L.marker(p,{pane:'thd',interactive:false,keyboard:false,icon:L.divIcon({className:'thd',html:'<span>⚡</span>',iconSize:[0,0]})}).addTo(thL)}
+async function loadThunder(){
+ if(!D)return;const m=/^(\d+)-(\d+)-(\d+)/.exec(D.t0);if(!m)return;
+ const key='thd2|'+D.t0+'|'+NF+'|'+Math.floor(Date.now()/(3*36e5));
+ try{const c=JSON.parse(localStorage.getItem(key)||'null');if(c){TH=c;thunderIcons(cur);return}}catch(e){}
+ const TR=10,TC=19,pts=[];for(let i=0;i<TR;i++)for(let j=0;j<TC;j++)pts.push([+(LAT0+i*(LAT1-LAT0)/(TR-1)).toFixed(2),+(LON0+j*(LON1-LON0)/(TC-1)).toFixed(2)]);
+ const d0=Date.UTC(+m[1],+m[2]-1,+m[3]),iso=t=>new Date(t).toISOString().slice(0,10),sd=iso(d0),ed=iso(d0+(Math.ceil(NF*3/24)-1)*864e5),out=Array.from({length:NF},()=>[]);
+ try{
+  for(let o=0;o<pts.length;o+=95){const ch=pts.slice(o,o+95);
+   const u='https://api.open-meteo.com/v1/forecast?latitude='+ch.map(p=>p[0]).join(',')+'&longitude='+ch.map(p=>p[1]).join(',')+'&hourly=weather_code,cape&timezone=Asia%2FTashkent&start_date='+sd+'&end_date='+ed;
+   const r=await fetch(u);if(!r.ok)throw new Error('thunder '+r.status);let j=await r.json();if(!Array.isArray(j))j=[j];
+   j.forEach((x,i)=>{const h=x.hourly;if(!h)return;const wc=h.weather_code||[],cp=h.cape||[];
+    for(let k=0;k<NF;k++){let th=false;for(let q=0;q<3;q++){const ix=k*3+q,w=wc[ix],c=cp[ix];if(w>=95||(c>=1000&&w>=51)){th=true;break}}if(th)out[k].push(ch[i])}})}
+  TH=out;try{localStorage.setItem(key,JSON.stringify(out))}catch(e){}
+  thunderIcons(cur)
+ }catch(e){console.warn('momaqaldiroq ma’lumoti olinmadi',e)}}
 
 // ---- legenda ----
 function grad(st){return 'linear-gradient(90deg,'+st.map(s=>'rgba('+s[1]+','+s[2]+','+s[3]+','+(Math.max(s[4],175)/255).toFixed(2)+')').join(',')+')'}
@@ -423,7 +457,7 @@ async function show(k){
  try{
   const nxt=1-front,o=ovs[nxt];o.setUrl(getFrame(k));
   try{await o.getElement().decode()}catch(e){}
-  o.setOpacity(OP);ovs[front].setOpacity(0);front=nxt;cur=k;$('sl').value=k;snowLegendFor(k);snowIcons(k);
+  o.setOpacity(OP);ovs[front].setOpacity(0);front=nxt;cur=k;$('sl').value=k;snowLegendFor(k);snowIcons(k);thunderIcons(k);
  }finally{busy=false}
  refresh();
  if(want!==null&&want!==cur){const w=want;want=null;return show(w)}want=null}
@@ -595,7 +629,7 @@ function statusLine(){
  $('status').textContent='Open-Meteo · yangilangan: '+tzClock(D.saved)+' · keyingi yangilanish: '+tzClock(nx)+' (Toshkent)'+(D.stale?' · ⚠ eski ma’lumot ishlatilmoqda (so‘rov bajarilmadi)':'')}
 function applyData(){
  buildModes();buildDays();$('sl').max=NF-1;FC={};updateLegend();statusLine();calcPT();
- const k=nowK();cur=k;show(k).then(()=>{refresh();prerender()});
+ const k=nowK();cur=k;show(k).then(()=>{refresh();prerender();loadThunder()});
 }
 function setLd(t){$('ldt').textContent=t;$('ld').hidden=false}
 async function init(){
@@ -665,17 +699,30 @@ function buildBG(logo,specs){
  c.fillStyle='rgba(255,255,255,.18)';c.fillRect(40,1262,1000,2);
  c.fillStyle='#9db3ca';c.font='500 20px '+FONT;c.fillText('Open-Meteo · ECMWF IFS/AIFS · ICON · GFS',40,1300);
  return b}
+function mapXY(la,lo){return[(lo-LON0)/(LON1-LON0)*VW,MY+(YMAX-merc(la))/(YMAX-YMIN)*HC]}
+function drawSym(c,P,k){
+ c.save();c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+ c.font='700 28px '+FONT;c.lineWidth=4.5;c.strokeStyle='rgba(29,79,145,.95)';c.fillStyle='rgba(255,255,255,.95)';
+ for(const q of (P.sn&&P.sn[k])||[]){const[x,y]=mapXY(q[0],q[1]);c.strokeText('❄\uFE0E',x,y);c.fillText('❄\uFE0E',x,y)}
+ c.font='800 38px '+FONT;c.lineWidth=5.5;c.strokeStyle='rgba(70,45,0,.95)';c.fillStyle='#ffd400';
+ for(const q of (P.th&&P.th[k])||[]){const[x,y]=mapXY(q[0],q[1]);c.strokeText('⚡\uFE0E',x,y);c.fillText('⚡\uFE0E',x,y)}
+ c.restore()}
+function drawBadges(c,a){
+ c.save();c.textBaseline='alphabetic';
+ const hr=p2(a.getUTCHours())+':00';c.font='800 60px '+FONT;const tw=c.measureText(hr).width+44;
+ rrect(c,VW-tw-16,MY+16,tw,86,16);c.fillStyle='rgba(255,255,255,.95)';c.fill();c.fillStyle='#12263a';c.textAlign='center';c.fillText(hr,VW-tw/2-16,MY+80);
+ const dt=a.getUTCDate()+' '+MSH[a.getUTCMonth()]+', '+DS[a.getUTCDay()];c.font='800 34px '+FONT;const dw=c.measureText(dt).width+40;
+ rrect(c,16,MY+16,dw,86,16);c.fillStyle='rgba(255,255,255,.95)';c.fill();c.fillStyle='#12263a';c.fillText(dt,16+dw/2,MY+70);
+ c.restore()}
 function drawFrameAt(c,P,kA,kB,t){
  c.drawImage(P.bg,0,0);
  c.save();c.beginPath();c.rect(0,MY,VW,HC);c.clip();
  c.drawImage(P.base,0,MY);c.globalAlpha=OP;c.drawImage(P.imgs[kA],0,MY,VW,HC);
  if(t>0){c.globalAlpha=OP*t;c.drawImage(P.imgs[kB],0,MY,VW,HC)}
- c.globalAlpha=1;c.drawImage(P.ovr,0,MY);c.restore();
+ c.globalAlpha=1;c.drawImage(P.ovr,0,MY);drawSym(c,P,t>.5?kB:kA);c.restore();
  const k=t>.5?kB:kA;
  c.textBaseline='alphabetic';
- const sl=shortLabel(k);c.font='800 30px '+FONT;const tw=c.measureText(sl).width+32;
- c.save();rrect(c,VW-tw-16,MY+16,tw,52,12);c.fillStyle='rgba(255,255,255,.94)';c.fill();c.restore();
- c.fillStyle='#12263a';c.textAlign='center';c.fillText(sl,VW-tw/2-16,MY+52);
+ drawBadges(c,fr(k));
  c.textAlign='left';c.fillStyle='#fff';c.font='800 38px '+FONT;c.fillText(label(k),40,MY+HC+54);
  // vaqt chizig‘i
  const tx=40,tw2=1000,ty=MY+HC+78,fr_=(kA+(t>.5?1:0)+(t>0&&t<=.5?t:0));
@@ -713,7 +760,7 @@ async function exportVideo(){
   const imgs=[];for(let k=0;k<NF;k++){imgs[k]=await loadImg(getFrame(k));await sleep(0)}
   set('⏳ Xarita va logo tayyorlanmoqda…');
   const logo=await loadImg('logo.png'),specs=legSpecs().filter(s=>!s.snow||Object.keys(FSN).some(k=>FSN[k]));
-  const P={imgs,base:await buildBase(),ovr:await buildOverlay(logo),bg:null};P.bg=buildBG(logo,specs);
+  const P={imgs,base:await buildBase(),ovr:await buildOverlay(logo),bg:null};P.bg=buildBG(logo,specs);P.sn=imgs.map((_,k)=>SNA[k]?snowPtsZ(SNA[k][0],SNA[k][1],1.7,null):[]);P.th=imgs.map((_,k)=>(TH&&TH[k])||[]);
   const cv2=document.createElement('canvas');cv2.width=VW;cv2.height=VH;const c=cv2.getContext('2d');
   const total=NF*VPER,at=i=>{const sg=Math.floor(i/VPER),j=i%VPER,kB=Math.min(sg+1,NF-1),t=j<VPER-VFADE||sg===NF-1?0:(j-(VPER-VFADE)+1)/(VFADE+1);drawFrameAt(c,P,sg,kB,t)};
   const onP=p=>set('⏳ Video kodlanmoqda… '+Math.round(p*100)+'%');
@@ -832,10 +879,9 @@ const cxT=cvT.getContext('2d'),IMGT=cxT.createImageData(WC,HC),FT=new Float32Arr
 function contoursT(F,lo,hi){
  const S=3,nx=Math.floor((WC-1)/S),ny=Math.floor((HC-1)/S),c=cxT;
  c.save();c.lineCap='round';c.lineJoin='round';
- c.font='bold 14px system-ui';c.shadowColor='#fff';c.shadowBlur=3;
  for(let lev=Math.ceil(lo/2)*2;lev<=hi;lev+=2){
-  c.strokeStyle=lev===0?'#0d3b9e':lev%4===0?'rgba(40,40,50,.75)':'rgba(40,40,50,.38)';c.lineWidth=lev===0?3:lev%4===0?1.8:.9;c.fillStyle=lev===0?'#0d3b9e':'#222';
-  c.beginPath();let lab=null;
+  c.strokeStyle=lev===0?'#0d3b9e':lev%4===0?'rgba(40,40,50,.8)':'rgba(40,40,50,.4)';c.lineWidth=lev===0?3.2:lev%4===0?2:1;
+  c.beginPath();const cand=[];
   for(let j=0;j<ny;j++){const y0=j*S;
    for(let i=0;i<nx;i++){const x0=i*S,a=F[y0*WC+x0],b=F[y0*WC+x0+S],cc=F[(y0+S)*WC+x0+S],d=F[(y0+S)*WC+x0];
     const A=a>=lev,B=b>=lev,Cc=cc>=lev,Dd=d>=lev;if(A===B&&B===Cc&&Cc===Dd)continue;
@@ -846,9 +892,11 @@ function contoursT(F,lo,hi){
     if(A!==Dd){const t=(lev-a)/(d-a);P.push([x0,y0+t*S])}
     if(P.length===2){c.moveTo(P[0][0],P[0][1]);c.lineTo(P[1][0],P[1][1])}
     else if(P.length===4){c.moveTo(P[0][0],P[0][1]);c.lineTo(P[3][0],P[3][1]);c.moveTo(P[1][0],P[1][1]);c.lineTo(P[2][0],P[2][1])}
-    if(!lab&&P.length>=2&&P[0][0]>70&&P[0][0]<WC-50&&P[0][1]>40&&P[0][1]<HC-20)lab=P[0]}}
+    if(lev%4===0&&P.length>=2&&P[0][0]>80&&P[0][0]<WC-80&&P[0][1]>50&&P[0][1]<HC-40)cand.push(P[0])}}
   c.stroke();
-  if(lab&&lev%4===0)c.fillText(lev+'°',lab[0]+4,lab[1]-4)}
+  if(lev%4===0){c.font='800 27px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
+   for(const p of pickLabels(cand,3,300)){const t=lev+'°';
+    c.lineWidth=7;c.strokeStyle='rgba(255,255,255,.95)';c.strokeText(t,p[0],p[1]);c.fillStyle=lev===0?'#0d3b9e':'#1a1a24';c.fillText(t,p[0],p[1])}}}
  c.restore()}
 function paintT(f){
  smooth(f,FT);
@@ -1018,9 +1066,7 @@ function drawFrameT(c,P,kA,kB,t){
  c.globalAlpha=1;c.drawImage(P.ovr,0,MY);c.restore();
  const k=t>.5?kB:kA;
  c.textBaseline='alphabetic';
- const sl=tshort(k);c.font='800 30px '+FONT;const tw=c.measureText(sl).width+32;
- c.save();rrect(c,VW-tw-16,MY+16,tw,52,12);c.fillStyle='rgba(255,255,255,.94)';c.fill();c.restore();
- c.fillStyle='#12263a';c.textAlign='center';c.fillText(sl,VW-tw/2-16,MY+52);
+ drawBadges(c,tfr(k));
  c.textAlign='left';c.fillStyle='#fff';c.font='800 38px '+FONT;c.fillText(tlabel(k),40,MY+HC+54);
  const tx=40,tw2=1000,ty=MY+HC+78;
  c.fillStyle='rgba(255,255,255,.16)';rrect(c,tx,ty,tw2,10,5);c.fill();
