@@ -124,9 +124,9 @@ input[type=range]{margin:2px 0;height:18px}
 
 /* ---- meteogramma: nuqta ustidagi oynada ---- */
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--tx)}
-.leaflet-popup-content{margin:8px 10px;width:300px!important}
+.leaflet-popup-content{margin:8px 10px;width:min(440px,92vw)!important}
 .mgp #info,.mgp #tinfo{margin:0;padding:0;background:none;border:0;border-radius:0}
-.mgp canvas.mg{height:190px}
+.mgp canvas.mg{height:260px}
 .mgp .big{font-size:1.5rem}
 .mgp .mgdl{margin-top:6px;padding:8px;font-size:.8rem}
 .mgp .mu{font-size:.8rem}
@@ -560,8 +560,8 @@ function setPoint(la,lo,name,zoom){
  pt=[la,lo];PTN=name||'Tanlangan nuqta';GEO='';
  if(marker)marker.remove();marker=L.marker([la,lo]).addTo(map);
  if(zoom)map.setView([la,lo],typeof zoom==='number'?zoom:Math.max(map.getZoom(),8));
- marker.bindPopup($('info'),{maxWidth:340,minWidth:300,className:'mgp',autoPanPadding:[10,60]}).openPopup();marker.on('popupopen',()=>setTimeout(()=>refresh(),0));
- $('info').style.display='block';
+ marker.bindPopup($('info'),{maxWidth:470,minWidth:320,className:'mgp',autoPanPadding:[10,60]}).openPopup();marker.on('popupopen',()=>{$('chart')._an=-1;setTimeout(()=>refresh(),0)});
+ $('chart')._an=-1;$('info').style.display='block';
  updWhere();
  calcPT();refresh();geo(la,lo)}
 
@@ -582,6 +582,7 @@ function refresh(){
  $('rng').textContent=inten(v)+tyS+(isNaN(tv)?'':' · 🌡 '+mgDeg(tv));
  $('tot').textContent='3 kunlik jami ≈ '+fmtMm(st.sum)+' mm'+(tr?' · harorat '+mgDeg(tr[0])+' … '+mgDeg(tr[1]):'');
  html+='💧 '+shortLabel(cur)+': <b>≈ '+fmtMm(v)+' mm</b><br>'+inten(v)+tyS+(isNaN(tv)?'':'<br>🌡 '+mgDeg(tv));
+ $('chart')._m={name:mgName(PTN,GEO,pt[0],pt[1]),sub:(tr?'🌡 '+mgDeg(tr[0])+' … '+mgDeg(tr[1])+'  ·  ':'')+'jami ≈ '+fmtMm(st.sum)+' mm'};
  draw(tm)}
 function draw(tm){
  const c=$('chart');
@@ -607,68 +608,148 @@ const mgTypeIc=t=>t==='qor'?'❄':t==='aralash'?'🌨':t==='yomg‘ir'?'🌧':''
 function mgPrecAt(la,lo){if(!D)return null;const per=sample(la,lo);if(!per)return null;const st=stats(per);return{ms0:base0(),v:st.med,sum:st.sum,sf:mgSnowFrac(la,lo)}}
 const TCS=[[-25,57,81,169],[-12,73,148,207],[0,150,204,234],[6,219,230,131],[16,244,199,85],[26,234,130,54],[38,196,69,43]];
 function tcol(v){let i=0;while(i<TCS.length-2&&v>TCS[i+1][0])i++;const a=TCS[i],b=TCS[i+1],q=Math.max(0,Math.min(1,(v-a[0])/(b[0]-a[0])));return 'rgb('+[1,2,3].map(k=>Math.round(a[k]+(b[k]-a[k])*q)).join(',')+')'}
-// TS, PS: {ms0, v:Float32Array(3 soatlik)} yoki null; curMs — tanlangan kadr vaqti
-function drawMeteo(c,TS,PS,curMs){
- c._a=[TS,PS,curMs];
- const ser=[TS,PS].filter(Boolean),x=c.getContext('2d'),dpr=drawMeteo.dpr||window.devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
- c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);
- if(!ser.length||W<60)return;
- x.setTransform(dpr,0,0,dpr,0,0);
- let s0=1e18,s1=0;for(const s of ser){s0=Math.min(s0,s.ms0);s1=Math.max(s1,s.ms0+s.v.length*MG3H)}
- const N=Math.round((s1-s0)/MG3H),L0=34,R0=8,TP=8,XB=22,GAP=14,both=TS&&PS,av=H-TP-XB,
-  hT=TS?(both?Math.round((av-GAP)*.64):av):0,hP=PS?(both?av-GAP-hT:av):0,yP0=TP+hT+(both?GAP:0),
-  XL=i=>L0+(W-L0-R0)*i/N,X=i=>XL(i+.5),val=(s,i)=>mgVal(s,s0+i*MG3H),
+// oq bulut ikonkasi: yomg‘ir — ko‘k tomchilar, qor — oq nuqtalar, aralash — ikkalasi
+function mgCloud(x,cx,cy,s,t){
+ x.save();x.fillStyle='#fff';x.strokeStyle='rgba(15,32,54,.55)';x.lineWidth=1;
+ x.beginPath();x.arc(cx-.52*s,cy+.18*s,.42*s,0,7);x.arc(cx+.08*s,cy-.1*s,.56*s,0,7);x.arc(cx+.68*s,cy+.2*s,.38*s,0,7);x.fill();
+ x.fillRect(cx-.52*s,cy+.2*s,1.2*s,.4*s);
+ const dr=(px)=>{x.strokeStyle='#5fb3ff';x.lineWidth=Math.max(1.2,s*.2);x.lineCap='round';x.beginPath();x.moveTo(px+.12*s,cy+.8*s);x.lineTo(px-.1*s,cy+1.28*s);x.stroke()},
+  sn=(px,py)=>{x.fillStyle='#fff';x.beginPath();x.arc(px,py,Math.max(1.1,s*.17),0,7);x.fill()};
+ if(t==='yomg‘ir'){dr(cx-.5*s);dr(cx+.05*s);dr(cx+.6*s)}
+ else if(t==='qor'){sn(cx-.45*s,cy+1.0*s);sn(cx+.1*s,cy+1.25*s);sn(cx+.62*s,cy+1.0*s)}
+ else{dr(cx-.45*s);sn(cx+.1*s,cy+1.25*s);dr(cx+.6*s)}
+ x.restore()}
+// ===== YANGI METEOGRAMMA: sarlavha + logo + harorat egri chizig‘i + yog‘in ustunlari + yomg‘ir/qor animatsiyasi =====
+let MGLOGO=null,MGV=0;
+const mgRM=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+// ikki xil maket: keng (PNG, 1600×900) va tor (telefon oynasi)
+const MG_LW={W:1600,H:900,wide:1,L0:92,R0:32,TP:126,XB:112,GAP:66,rT:.6376,pX:10,pY:96,pW:1580,pH:794,
+ f:{ax:30,lx:20,hr:24,hy:32,day:30,dy:67,dx:12,tmp:34,val:32,mm:28,leg:28,mr:11,lw:6,gl:2,cs:20,cs2:25,sw:14,rl:38,rw:2.4,sr:3,sR:9,dash:[14,10]}};
+const MG_LN={W:760,H:672,wide:0,L0:58,R0:14,TP:166,XB:84,GAP:44,rT:.605,pX:6,pY:138,pW:748,pH:526,
+ f:{ax:20,lx:6,hr:18,hy:24,day:22,dy:52,dx:6,tmp:24,val:22,mm:19,leg:19,mr:7,lw:4,gl:1.4,cs:10,cs2:13,sw:8,rl:22,rw:1.6,sr:2,sR:6,dash:[8,6]}};
+function mgInfo(a){let s0=1e18,s1=0;for(const s of [a[0],a[1]]){if(!s)continue;s0=Math.min(s0,s.ms0);s1=Math.max(s1,s.ms0+s.v.length*MG3H)}return{s0,N:Math.max(1,Math.round((s1-s0)/MG3H))}}
+// statik qatlam: fon, sarlavha, panel, grafik. Qaytaradi: zarrachalar uchun ma’lumot
+function mgStatic(x,Ly,a,m,pr){
+ const TS=a[0],PS=a[1],curMs=a[2],W=Ly.W,H=Ly.H,wd=Ly.wide,f=Ly.f,{s0,N}=mgInfo(a),both=TS&&PS,
+  L0=Ly.L0,R0=Ly.R0,TP=Ly.TP,bot=H-Ly.XB,av=bot-TP,GAP=Ly.GAP,
+  hT=TS?(both?Math.round((av-GAP)*Ly.rT):av):0,hP=PS?(both?av-GAP-hT:av):0,yP0=TP+hT+(both?GAP:0),
+  SW=(W-L0-R0)/N,XL=i=>L0+SW*i,X=i=>XL(i+.5),val=(s,i)=>mgVal(s,s0+i*MG3H),
   nowI=Math.floor((Date.now()+5*36e5-s0)/MG3H),curI=Math.round((curMs-s0)/MG3H),
-  F='11px system-ui,sans-serif',MU='#9db3ca',halo=(s,px,py)=>{x.lineWidth=3;x.strokeStyle='rgba(15,32,54,.9)';x.strokeText(s,px,py);x.fillStyle='#fff';x.fillText(s,px,py)},
-  fut=fn=>{fn(.45);x.save();x.beginPath();x.rect(XL(nowI),0,W,H);x.clip();fn(1);x.restore();x.globalAlpha=1};
- x.font=F;x.lineWidth=1;
- for(let i=0;i<N;i++){const d=new Date(s0+i*MG3H);if(d.getUTCHours())continue;
-  if((i/8)%2===1){x.fillStyle='rgba(255,255,255,.04)';x.fillRect(XL(i),TP,XL(Math.min(N,i+8))-XL(i),av)}
-  x.strokeStyle='rgba(255,255,255,.2)';x.beginPath();x.moveTo(XL(i),TP);x.lineTo(XL(i),H-XB);x.stroke();
-  x.fillStyle=MU;x.textAlign='left';x.fillText(d.getUTCDate()+'.'+p2(d.getUTCMonth()+1)+' '+DS[d.getUTCDay()],XL(i)+4,H-6)}
+  FN=(w,s)=>w+' '+s+'px '+FONT,MU='#9db3ca',la=pr<1?Math.max(0,(pr-.55)/.45):1,
+  halo=(s,px,py,sz)=>{x.lineJoin='round';x.lineWidth=sz*.2;x.strokeStyle='rgba(8,18,34,.95)';x.strokeText(s,px,py);x.fillStyle='#fff';x.fillText(s,px,py)},
+  fut=fn=>{fn(.45);x.save();x.beginPath();x.rect(XL(nowI),0,W,H);x.clip();fn(1);x.restore();x.globalAlpha=1},
+  info={N,L0,SW,w:new Float32Array(N),sf:new Float32Array(N),any:false};
+ // fon
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#18365f');g.addColorStop(1,'#0b1829');x.fillStyle=g;x.fillRect(0,0,W,H);
+ x.textBaseline='alphabetic';x.globalAlpha=1;
+ // sarlavha: logo (MK o‘rnida logo.png) + kanal nomi
+ const lg=wd?64:52,lx=wd?24:14,ly=wd?16:12,tx=lx+lg+(wd?18:12);
+ drawLogo(x,MGLOGO,lx,ly,lg);
+ x.textAlign='left';x.fillStyle='#eaf2fb';x.font=FN('800',wd?30:24);x.fillText('3 kunlik ob-havo kutilmasi',tx,wd?46:ly+24,W-tx-(wd?520:8));
+ x.fillStyle='#8ccaff';x.font=FN('700',wd?21:16);x.fillText(CH_NAME+'  ·  '+CH_TAG,tx,wd?73:ly+46,W-tx-(wd?520:8));
+ if(m.name){
+  if(wd){x.textAlign='right';x.fillStyle='#eaf2fb';x.font=FN('800',30);x.fillText(m.name,W-25,46,700);x.fillStyle='#cfe1f5';x.font=FN('500',22);x.fillText(m.sub||'',W-25,73,700)}
+  else{x.textAlign='left';x.fillStyle='#eaf2fb';x.font=FN('800',22);x.fillText(m.name,16,ly+lg+28,W-32);x.fillStyle='#cfe1f5';x.font=FN('500',17);x.fillText(m.sub||'',16,ly+lg+52,W-32)}}
+ // panel
+ rrect(x,Ly.pX,Ly.pY,Ly.pW,Ly.pH,wd?24:16);x.fillStyle='rgba(255,255,255,.055)';x.fill();x.strokeStyle='rgba(255,255,255,.16)';x.lineWidth=wd?2:1.5;x.stroke();
+ // vaqt o‘qi: soatlar, kun chiziqlari, sanalar
+ for(let i=0;i<N;i++){const d=new Date(s0+i*MG3H),hh=d.getUTCHours();
+  if(wd||i%2===0){x.fillStyle=MU;x.textAlign='center';x.font=FN('500',f.hr);x.fillText(p2(hh),XL(i),bot+f.hy)}
+  if(hh)continue;
+  if((i/8)%2===1){x.fillStyle='rgba(255,255,255,.035)';x.fillRect(XL(i),TP,XL(Math.min(N,i+8))-XL(i),av)}
+  x.strokeStyle='rgba(255,255,255,.2)';x.lineWidth=f.gl;x.setLineDash([]);x.beginPath();x.moveTo(XL(i),TP);x.lineTo(XL(i),bot);x.stroke();
+  x.fillStyle=MU;x.textAlign='left';x.font=FN('500',f.day);x.fillText(d.getUTCDate()+'.'+p2(d.getUTCMonth()+1)+' '+DS[d.getUTCDay()],XL(i)+f.dx,bot+f.dy)}
+ // ---- harorat ----
  if(TS){
   const tv=Array.from({length:N},(_,i)=>val(TS,i)),vi=[];let lo=1e9,hi=-1e9;
   tv.forEach((v,i)=>{if(!isNaN(v)){vi.push(i);if(v<lo)lo=v;if(v>hi)hi=v}});
   if(!vi.length){lo=0;hi=10}
-  const st=hi-lo<=14?5:hi-lo<=30?10:20;lo=Math.floor((lo-1)/st)*st;hi=Math.ceil((hi+1)/st)*st;if(hi-lo<10)hi=lo+10;
+  const st=hi-lo<=14?5:hi-lo<=30?10:20;lo=Math.floor((lo-1)/st)*st;hi=Math.ceil((hi+(wd?3:2.5))/st)*st;if(hi-lo<10)hi=lo+10;
   const Y=v=>TP+hT*(1-(v-lo)/(hi-lo));
-  x.textAlign='left';x.lineWidth=1;
-  for(let g=lo;g<=hi;g+=st){x.strokeStyle=g===0?'#7cc0ffaa':'#ffffff22';x.setLineDash(g===0?[5,4]:[]);x.beginPath();x.moveTo(L0,Y(g));x.lineTo(W-R0,Y(g));x.stroke();x.fillStyle=MU;x.fillText(g+'°',2,Y(g)+4)}
+  x.textAlign='left';x.font=FN('500',f.ax);x.lineWidth=f.gl;
+  for(let q=lo;q<=hi;q+=st){x.strokeStyle=q===0?'rgba(124,192,255,.75)':'rgba(255,255,255,.13)';x.setLineDash(q===0?f.dash:[]);x.beginPath();x.moveTo(L0,Y(q));x.lineTo(W-R0,Y(q));x.stroke();x.fillStyle=MU;x.fillText(q+'°',f.lx,Y(q)+f.ax*.35)}
   x.setLineDash([]);
   const gr=x.createLinearGradient(0,TP,0,TP+hT);for(let q=0;q<=10;q++)gr.addColorStop(q/10,tcol(hi-(hi-lo)*q/10));
   const line=()=>{x.beginPath();vi.forEach((i,j)=>j?x.lineTo(X(i),Y(tv[i])):x.moveTo(X(i),Y(tv[i])))};
-  if(vi.length>1)fut(al=>{x.globalAlpha=al*.16;line();x.lineTo(X(vi[vi.length-1]),Y(lo));x.lineTo(X(vi[0]),Y(lo));x.closePath();x.fillStyle=gr;x.fill();
-   x.globalAlpha=al;line();x.strokeStyle=gr;x.lineWidth=3;x.lineJoin='round';x.stroke()});
-  x.textAlign='center';
-  for(let d=0;d*8<N;d++){let a=-1,b=-1;for(let i=d*8;i<Math.min(N,d*8+8);i++){if(isNaN(tv[i]))continue;if(a<0||tv[i]>tv[a])a=i;if(b<0||tv[i]<tv[b])b=i}
-   if(a<0)continue;
-   const mk=(i,up)=>{const px=Math.max(L0+12,Math.min(W-R0-12,X(i))),py=Y(tv[i]);
-    x.fillStyle='#fff';x.strokeStyle=tcol(tv[i]);x.lineWidth=2;x.beginPath();x.arc(X(i),py,3.5,0,7);x.fill();x.stroke();
-    x.font='bold 12px system-ui,sans-serif';halo(Math.round(tv[i])+'°',px,up?Math.max(TP+10,py-9):Math.min(TP+hT-3,py+17));x.font=F};
-   mk(a,true);if(b!==a&&tv[a]-tv[b]>=1)mk(b,false)}}
+  x.save();if(pr<1){x.beginPath();x.rect(0,0,L0+(W-L0)*pr,H);x.clip()}
+  if(vi.length>1)fut(al=>{x.globalAlpha=al*.2;line();x.lineTo(X(vi[vi.length-1]),Y(lo));x.lineTo(X(vi[0]),Y(lo));x.closePath();x.fillStyle=gr;x.fill();
+   x.globalAlpha=al;line();x.strokeStyle=gr;x.lineWidth=f.lw;x.lineJoin='round';x.lineCap='round';x.stroke()});
+  x.restore();x.globalAlpha=la;x.textAlign='center';
+  for(let d=0;d*8<N;d++){let p=-1,b=-1;for(let i=d*8;i<Math.min(N,d*8+8);i++){if(isNaN(tv[i]))continue;if(p<0||tv[i]>tv[p])p=i;if(b<0||tv[i]<tv[b])b=i}
+   if(p<0)continue;
+   const mk=(i,up)=>{const px=Math.max(L0+f.tmp*.6,Math.min(W-R0-f.tmp*.6,X(i))),py=Y(tv[i]);
+    x.fillStyle='#fff';x.strokeStyle=tcol(tv[i]);x.lineWidth=f.mr*.5;x.beginPath();x.arc(X(i),py,f.mr,0,7);x.fill();x.stroke();
+    x.font=FN('800',f.tmp);halo(Math.round(tv[i])+'°',px,up?Math.max(TP+f.tmp*.8,py-f.mr-f.tmp*.38):Math.min(TP+hT-2,py+f.mr+f.tmp*.95),f.tmp)};
+   mk(p,true);if(b!==p&&tv[p]-tv[b]>=1)mk(b,false)}
+  x.globalAlpha=1}
+ // ---- yog‘in ----
  if(PS){
   const pv=Array.from({length:N},(_,i)=>val(PS,i));let mx=0;for(const v of pv)if(v>mx)mx=v;
   const top=[1,2,4,6,10,15,20,30,50,80,120,200].find(n=>n>=mx*1.2)||Math.ceil(mx*1.2),Y=v=>yP0+hP*(1-v/top);
-  x.textAlign='left';x.lineWidth=1;x.setLineDash([]);
-  for(const g of [0,top/2,top]){x.strokeStyle='#ffffff22';x.beginPath();x.moveTo(L0,Y(g));x.lineTo(W-R0,Y(g));x.stroke();x.fillStyle=MU;x.fillText(g%1?g.toFixed(1):String(g),2,Y(g)+4)}
-  x.font='10px system-ui,sans-serif';x.fillText('mm / 3 soat',L0+4,yP0+11);x.font=F;
-  const bw=(W-L0-R0)/N*.74;
-  const sf=PS.sf,hasT=!!sf;
-  fut(al=>{x.globalAlpha=al;pv.forEach((v,i)=>{if(!(v>=.05))return;const y=Y(Math.min(v,top)),h=Math.max(1.5,Y(0)-y),f=hasT&&!isNaN(sf[i])?sf[i]:0,hs=h*f;
+  x.textAlign='left';x.lineWidth=f.gl;x.setLineDash([]);x.font=FN('500',f.ax);
+  for(const q of [0,top/2,top]){x.strokeStyle='rgba(255,255,255,.13)';x.beginPath();x.moveTo(L0,Y(q));x.lineTo(W-R0,Y(q));x.stroke();x.fillStyle=MU;x.fillText(q%1?q.toFixed(1):String(q),f.lx,Y(q)+f.ax*.35)}
+  x.font=FN('500',f.mm);x.fillStyle=MU;x.fillText('mm / 3 soat',L0+f.dx,yP0+f.mm*1.1);
+  const bw=SW*.74,sf=PS.sf,hasT=!!sf;
+  fut(al=>{x.globalAlpha=al;pv.forEach((v,i)=>{if(!(v>=.05))return;const bp=pr<1?Math.max(0,Math.min(1,pr*1.7-i/N*.7)):1,h=Math.max(2,Y(0)-Y(Math.min(v,top)))*bp,y=Y(0)-h,fr=hasT&&!isNaN(sf[i])?sf[i]:0,hs=h*fr;
    x.fillStyle='#5fb3ff';x.fillRect(X(i)-bw/2,y+hs,bw,h-hs);
-   if(hs>0){x.fillStyle='#e8d9ff';x.fillRect(X(i)-bw/2,y,bw,hs);x.strokeStyle='#8a5fd6';x.lineWidth=1;x.strokeRect(X(i)-bw/2+.5,y+.5,bw-1,hs-1)}})});
-  if(hasT){x.textAlign='center';x.font='11px system-ui,sans-serif';
-   for(let d=0;d*8<N;d++){let a=-1;for(let i=d*8;i<Math.min(N,d*8+8);i++)if(pv[i]>=.3&&(a<0||pv[i]>pv[a]))a=i;if(a<0)continue;
-    const ic=mgTypeIc(mgTypeOf(sf[a]));if(ic)x.fillText(ic,X(a),Math.max(yP0+22,Y(pv[a])-14))}
+   if(hs>0){x.fillStyle='#e8d9ff';x.fillRect(X(i)-bw/2,y,bw,hs);x.strokeStyle='#8a5fd6';x.lineWidth=wd?2:1.2;x.strokeRect(X(i)-bw/2+1,y+1,bw-2,hs-2)}})});
+  x.globalAlpha=la;
+  // har kun uchun eng kuchli yog‘in
+  const mxI=[];for(let d=0;d*8<N;d++){let q=-1;for(let i=d*8;i<Math.min(N,d*8+8);i++)if(pv[i]>=.3&&(q<0||pv[i]>pv[q]))q=i;mxI.push(q)}
+  if(hasT){
+   for(let i=0;i<N;i++){if(!(pv[i]>=.3))continue;const ty=mgTypeOf(sf[i]);if(!ty)continue;
+    const big=mxI[Math.floor(i/8)]===i,sz=big?f.cs2:f.cs,by=Y(pv[i])-(big?f.val*1.5:f.cs*.3);mgCloud(x,X(i),by-1.28*sz,sz,ty)}
    let anyS=false,anyR=false;for(let i=0;i<N;i++)if(pv[i]>=.05&&!isNaN(sf[i])){if(sf[i]>=.5)anyS=true;else anyR=true}
-   x.font='10px system-ui,sans-serif';x.textAlign='right';let lx=W-R0-4;
-   if(anyS){x.fillStyle=MU;x.fillText('qor',lx,yP0+11);lx-=x.measureText('qor').width+4;x.fillStyle='#e8d9ff';x.fillRect(lx-8,yP0+3,8,8);lx-=18}
-   if(anyR){x.fillStyle=MU;x.fillText('yomg‘ir',lx,yP0+11);lx-=x.measureText('yomg‘ir').width+4;x.fillStyle='#5fb3ff';x.fillRect(lx-8,yP0+3,8,8)}
-   x.textAlign='center'}
-  x.textAlign='center';x.font='bold 11px system-ui,sans-serif';
-  for(let d=0;d*8<N;d++){let a=-1;for(let i=d*8;i<Math.min(N,d*8+8);i++)if(pv[i]>=.3&&(a<0||pv[i]>pv[a]))a=i;if(a<0)continue;halo(fmtMm(pv[a]),X(a),Math.max(yP0+9,Y(pv[a])-3))}
-  x.font=F}
- if(curI>=0&&curI<N){x.strokeStyle='#ff5a5a';x.lineWidth=1.5;x.beginPath();x.moveTo(X(curI),TP);x.lineTo(X(curI),H-XB);x.stroke()}}
+   x.font=FN('500',f.leg);x.textAlign='right';let lx2=W-R0-f.dx,ly2=yP0+f.leg*1.05;const q=f.leg*.8;
+   if(anyS){x.fillStyle=MU;x.fillText('qor',lx2,ly2);lx2-=x.measureText('qor').width+q*.4;x.fillStyle='#e8d9ff';x.fillRect(lx2-q,ly2-q*.9,q,q);lx2-=q*2.2}
+   if(anyR){x.fillStyle=MU;x.fillText('yomg‘ir',lx2,ly2);lx2-=x.measureText('yomg‘ir').width+q*.4;x.fillStyle='#5fb3ff';x.fillRect(lx2-q,ly2-q*.9,q,q)}}
+  x.textAlign='center';x.font=FN('800',f.val);
+  mxI.forEach(i=>{if(i>=0)halo(fmtMm(pv[i]),X(i),Math.max(yP0+f.val*.9,Y(pv[i])-f.val*.2),f.val)});
+  x.globalAlpha=1;
+  // zarrachalar uchun: har ustundagi intensivlik va qor ulushi
+  const any=mx>=.05;info.any=any;
+  for(let i=0;i<N;i++){const v=pv[i];info.w[i]=v>=.05?Math.min(1,.3+.7*v/Math.max(.5,top*.45)):(any?.1:0);info.sf[i]=hasT&&!isNaN(sf[i])?sf[i]:0}}
+ // tanlangan vaqt — qizil chiziq
+ if(curI>=0&&curI<N){x.globalAlpha=la;x.strokeStyle='#ff5a5a';x.lineWidth=wd?3:2;x.setLineDash([]);x.beginPath();x.moveTo(X(curI),TP);x.lineTo(X(curI),bot);x.stroke();x.globalAlpha=1}
+ return info}
+// yomg‘ir va qor zarrachalari: har ustunda yog‘in miqdoriga qarab (qor ulushi bo‘lsa — qor, aks holda — yomg‘ir)
+function mgInitP(n){let s=20240612;const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296,a=[];for(let i=0;i<n;i++)a.push({x:r(),y:r(),r:r(),r2:r(),v:r(),z:r(),ph:r()*6.283});return a}
+function mgPart(x,Ly,pi,P,t,dt){
+ if(!pi||!pi.any)return;const f=Ly.f,N=pi.N;
+ x.save();rrect(x,Ly.pX,Ly.pY,Ly.pW,Ly.pH,Ly.wide?24:16);x.clip();
+ for(const p of P){
+  const px=Ly.pX+p.x*Ly.pW,col=Math.max(0,Math.min(N-1,Math.floor((px-pi.L0)/pi.SW))),sn=p.r2<pi.sf[col];
+  if(dt){p.y+=dt*(sn?.09+.1*p.z:.75+.45*p.v);if(p.y>1.05)p.y-=1.1}
+  if(!(p.r<pi.w[col]))continue;
+  const py=Ly.pY+p.y*Ly.pH;
+  if(sn){const sx=px+Math.sin(t/1100+p.ph*3)*f.sw;x.beginPath();x.arc(sx,py,f.sr+p.z*f.sR,0,7);x.fillStyle='rgba(225,236,255,'+(.12+.16*p.z).toFixed(2)+')';x.fill();x.strokeStyle='rgba(255,255,255,.3)';x.lineWidth=1;x.stroke()}
+  else{const len=f.rl*(.55+p.z*.9);x.strokeStyle='rgba(170,212,255,'+(.16+.26*p.z).toFixed(2)+')';x.lineWidth=f.rw*(.6+p.z*.8);x.lineCap='round';x.beginPath();x.moveTo(px+len*.22,py-len);x.lineTo(px,py);x.stroke()}}
+ x.restore()}
+// bitta kadrni chizish. o={wide,k} — PNG eksport uchun (ekrandan tashqari canvas)
+function mgDraw(c,t,dt,o){
+ const cw=o?0:c.clientWidth,wide=o?o.wide:cw>=700,Ly=wide?MG_LW:MG_LN;let k;
+ if(o)k=o.k;else{k=cw/Ly.W*Math.min(3,window.devicePixelRatio||1);const h=cw*Ly.H/Ly.W;if(c._ch!==h){c.style.height=h+'px';c._ch=h}}
+ const pw=Math.round(Ly.W*k),ph=Math.round(Ly.H*k);
+ if(c.width!==pw||c.height!==ph){c.width=pw;c.height=ph;c._dirty=true}
+ let pr=1;
+ if(c._an&&!o){if(c._an<0)c._an=t;const e=(t-c._an)/1100;if(e>=1){c._an=0;c._dirty=true}else pr=1-Math.pow(1-e,3)}
+ const st=c._st||(c._st=document.createElement('canvas'));
+ if(st.width!==pw||st.height!==ph){st.width=pw;st.height=ph;c._dirty=true}
+ if(c._dirty||pr<1||c._mv!==MGV){const sx=st.getContext('2d');sx.setTransform(1,0,0,1,0,0);sx.clearRect(0,0,pw,ph);sx.setTransform(k,0,0,k,0,0);c._pi=mgStatic(sx,Ly,c._a,c._m||{},pr);c._dirty=false;c._mv=MGV}
+ const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,pw,ph);x.drawImage(st,0,0);x.setTransform(k,0,0,k,0,0);
+ mgPart(x,Ly,c._pi,c._pt||(c._pt=mgInitP(wide?300:200)),t,mgRM?0:dt)}
+const mgCans=new Set();let mgLast=0;
+function mgTick(t){requestAnimationFrame(mgTick);if(t-mgLast<30)return;const dt=Math.min(.1,(t-mgLast)/1000);mgLast=t;
+ for(const c of mgCans){if(!c._a||!c.isConnected||c.clientWidth<60||(!c._a[0]&&!c._a[1]))continue;try{mgDraw(c,t,dt)}catch(e){console.error(e)}}}
+requestAnimationFrame(mgTick);
+// TS, PS: {ms0, v:Float32Array(3 soatlik)} yoki null; curMs — tanlangan kadr vaqti. Chizishni animatsiya sikli bajaradi.
+function drawMeteo(c,TS,PS,curMs){c._a=[TS,PS,curMs];c._dirty=true;mgCans.add(c)}
+// joy nomi: shahar nomi bo‘lsa shu, aks holda mahalla/aholi punkti, aks holda koordinata
+function mgName(n,geo,la,lo){
+ if(n&&!/^(Xaritadan tanlangan nuqta|Sizning joylashuvingiz|Tanlangan nuqta)$/.test(n))return n;
+ const l=(geo||'').split('\n');let g='';
+ if(/^Mahalla: /.test(l[0]))g=l[0].slice(9)+(l[1]?', '+l[1].split(',')[0]:'');else if(/^Aholi punkti: /.test(l[0]))g=l[0].slice(14);
+ return g||(n+' · '+la.toFixed(2)+', '+lo.toFixed(2))}
 addEventListener('resize',()=>{if(pt)refresh()});
 
 // ================= BOSHQARUV =================
@@ -858,33 +939,20 @@ async function saveBlobFile(blob,name){
 async function saveVideo(){if(vBlob)return saveBlobFile(vBlob,vFile)}
 $('vid').onclick=exportVideo;$('dl').onclick=saveVideo;
 
-// ================= METEOGRAMMA PNG (logo va kanal nomi bilan) =================
+// ================= METEOGRAMMA PNG (1600×900, logo va kanal nomi bilan) =================
+loadImg('logo.png').then(i=>{MGLOGO=i;MGV++});
 let mgBusy=false;
 async function exportMeteogram(o){
  const src=$(o.cv),btn=$(o.btn);if(mgBusy||!src||!src._a)return;
  mgBusy=true;const t0=btn.textContent;btn.textContent='⏳ Tayyorlanmoqda…';
- const off=document.createElement('canvas');off.style.cssText='position:fixed;left:-9999px;top:0;width:520px;height:340px';document.body.appendChild(off);
  try{
-  drawMeteo.dpr=4;drawMeteo(off,...src._a);delete drawMeteo.dpr;
-  const logo=await loadImg('logo.png'),W=1080,H=1200,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
-  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#17335a');g.addColorStop(1,'#0b1829');c.fillStyle=g;c.fillRect(0,0,W,H);
-  drawLogo(c,logo,36,30,108);c.textBaseline='alphabetic';c.textAlign='left';
-  c.fillStyle='#eaf2fb';c.font='800 48px '+FONT;c.fillText('3 kunlik ob-havo kutilmasi',168,84,880);
-  c.fillStyle='#9ed0ff';c.font='700 30px '+FONT;c.fillText(CH_NAME+'  ·  '+CH_TAG,168,124);
-  c.fillStyle='#9db3ca';c.font='500 24px '+FONT;c.fillText('Meteogramma · harorat va yog‘in · 3 soatlik qadam',168,156);
-  c.fillStyle='#eaf2fb';c.font='700 30px '+FONT;c.fillText($(o.where).textContent,40,222,1000);
-  c.fillStyle=o.accent;c.font='800 62px '+FONT;c.fillText($(o.now).textContent,40,294,1000);
-  c.fillStyle='#c9dbee';c.font='500 26px '+FONT;c.fillText($(o.rng).textContent,40,336,1000);
-  c.fillStyle='#9db3ca';c.font='500 24px '+FONT;c.fillText($(o.tot).textContent,40,374,1000);
-  c.save();rrect(c,30,396,1020,672,18);c.fillStyle='rgba(255,255,255,.07)';c.fill();c.strokeStyle='rgba(255,255,255,.14)';c.lineWidth=2;c.stroke();c.restore();
-  c.drawImage(off,40,404,1000,Math.round(1000*340/520));
-  c.fillStyle='#9db3ca';c.font='500 22px '+FONT;c.fillText('Qizil chiziq — tanlangan vaqt · xira qism — o‘tgan vaqt',40,1098);
-  c.fillStyle='rgba(255,255,255,.18)';c.fillRect(40,1118,1000,2);
-  c.fillStyle='#9db3ca';c.font='500 19px '+FONT;c.fillText('Open-Meteo · ECMWF IFS/AIFS · ICON · GFS',40,1156);
+  if(!MGLOGO){const l=await loadImg('logo.png');if(l){MGLOGO=l;MGV++}}
+  const cv=document.createElement('canvas');cv._a=src._a;cv._m=src._m;cv._dirty=true;
+  mgDraw(cv,1500,0,{wide:true,k:1});
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw new Error('PNG yaratilmadi');
   const d=new Date();await saveBlobFile(blob,o.file+'_'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())+'.png');
  }catch(e){console.error(e);alert('Meteogramma saqlanmadi: '+(e&&e.message||e))}
- delete drawMeteo.dpr;off.remove();btn.textContent=t0;mgBusy=false}
+ btn.textContent=t0;mgBusy=false}
 $('mgdl').onclick=()=>exportMeteogram({cv:'chart',btn:'mgdl',where:'where',now:'now',rng:'rng',tot:'tot',accent:'#7cc0ff',file:'meteogramma_yogin'});
 
 init();
@@ -1057,8 +1125,8 @@ function setPointT(la,lo,name,zoom){
  pt2=[la,lo];PTN2=name||'Tanlangan nuqta';
  if(mk2)mk2.remove();mk2=L.marker([la,lo]).addTo(m2);
  if(zoom)m2.setView([la,lo],typeof zoom==='number'?zoom:Math.max(m2.getZoom(),8));
- mk2.bindPopup($('tinfo'),{maxWidth:340,minWidth:300,className:'mgp',autoPanPadding:[10,60]}).openPopup();mk2.on('popupopen',()=>setTimeout(()=>refreshT(),0));
- $('tinfo').style.display='block';
+ mk2.bindPopup($('tinfo'),{maxWidth:470,minWidth:320,className:'mgp',autoPanPadding:[10,60]}).openPopup();mk2.on('popupopen',()=>{$('tchart')._an=-1;setTimeout(()=>refreshT(),0)});
+ $('tchart')._an=-1;$('tinfo').style.display='block';
  $('twhere').textContent='📍 '+PTN2+' · '+la.toFixed(4)+', '+lo.toFixed(4);
  calcT();refreshT()}
 window.setPointT=setPointT;
@@ -1081,6 +1149,7 @@ function refreshT(){
  let lo=1e9,hi=-1e9;for(const x of bars){if(isNaN(x))continue;if(x<lo)lo=x;if(x>hi)hi=x}
  $('ttot').textContent='3 kunlik: eng past '+fT(lo)+' · eng yuqori '+fT(hi)+(pm?' · yog‘in jami ≈ '+fmtMm(pm.sum)+' mm':'');
  html+='🌡 '+tshort(cur2)+': <b>'+fT(v)+'C</b>'+(isNaN(pv)?'':'<br>💧 '+fmtMm(pv)+' mm / 3 soat'+tyTS);
+ $('tchart')._m={name:mgName(PTN2,'',pt2[0],pt2[1]),sub:'🌡 '+mgDeg(lo)+' … '+mgDeg(hi)+(pm?'  ·  jami ≈ '+fmtMm(pm.sum)+' mm':'')};
  drawT(pm)}
 function drawT(pm){
  const c=$('tchart');
