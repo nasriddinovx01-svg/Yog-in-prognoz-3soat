@@ -129,7 +129,7 @@ input[type=range]{margin:2px 0;height:18px}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--tx)}
 .leaflet-popup-content{margin:8px 10px;width:min(290px,72vw)!important}
 .mgp #info,.mgp #tinfo{margin:0;padding:0;background:none;border:0;border-radius:0}
-.mgp canvas.mg{height:260px}
+.mgp canvas.mg{height:auto;aspect-ratio:760/540;width:100%}
 .mgp .big{font-size:1.5rem}
 .mgp .mgdl{margin-top:6px;padding:8px;font-size:.8rem}
 .mgp .mu{font-size:.8rem}
@@ -195,6 +195,12 @@ h1{font-size:1.02rem!important;line-height:1.15}
 @keyframes gobu{0%,100%{transform:translateY(2px)}50%{transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.gob .arw{animation:none}}
 body{padding-bottom:84px}
+
+.gbub{position:absolute;top:8px;left:8px;right:8px;max-width:520px;z-index:900;display:flex;gap:8px;align-items:flex-start;background:rgba(10,22,40,.9);color:#fff;border-radius:14px;padding:8px 10px;font-size:.84rem;line-height:1.35;box-shadow:0 3px 12px #0006;min-height:56px}
+.gbub[hidden]{display:none}.gav{font-size:1.6rem;line-height:1}.gtx{flex:1;min-height:2.7em}
+.gbub button{width:30px;height:30px;padding:0;border-radius:50%;background:#ffffff22;font-size:.9rem;flex:none}
+.grb span{position:absolute;transform:translate(-50%,-100%);font-size:32px;line-height:1;filter:drop-shadow(0 2px 3px #000a);animation:grbb 1s ease-in-out infinite}
+@keyframes grbb{50%{margin-top:-7px}}@media (prefers-reduced-motion:reduce){.grb span{animation:none}}
 </style></head><body>
 <header><img src="logo.png" alt="Logo" title="logo.png"><h1>3 kunlik yog‘ingarchilik kutilmasi</h1></header>
 <div class="btns">
@@ -1194,6 +1200,44 @@ $('mgvid').onclick=()=>exportMeteoVideo({cv:'chart',btn:'mgvid',file:'meteogramm
 $('tmgvid').onclick=()=>exportMeteoVideo({cv:'tchart',btn:'tmgvid',file:'meteogramma_harorat_video'});
 
 init();
+
+// ===== XARITA GIDI (robot viloyatlarni aylanadi, zoom qiladi, yozadi va gapiradi) + METEOGRAMMA OYNASI TO‘LIQ OCHILISHI =====
+let GACT=false;['pointerdown','touchstart','keydown'].forEach(e=>addEventListener(e,()=>{GACT=true},{passive:true,once:true}));
+const GREG=PROV.map(p=>[/R\.$/.test(p[0])?'Qoraqalpog‘iston Respublikasi':/ v\.$/.test(p[0])?'Toshkent viloyati':p[0]+' viloyati',p[1],p[2]]).concat([['Toshkent shahri',41.31,69.28]]);
+const gT=(b,k)=>{const d=new Date(b+k*MG3H);return d.getUTCDate()+'-'+MSH[d.getUTCMonth()]+', soat '+p2(d.getUTCHours())+':00'};
+function gSpeak(s){return new Promise(r=>{try{if(!MGS.on||!GACT||!window.speechSynthesis)return r();const u=new SpeechSynthesisUtterance(s),v=speechSynthesis.getVoices(),f=v.find(x=>/^uz/i.test(x.lang))||v.find(x=>/^tr/i.test(x.lang));u.lang=f?f.lang:'uz-UZ';if(f)u.voice=f;u.rate=.95;u.onend=u.onerror=()=>r();speechSynthesis.cancel();speechSynthesis.speak(u);setTimeout(r,s.length*95+2500)}catch(e){r()}})}
+function mkGuide(c){
+ const m=c.m,el=$(c.id),w=el.parentNode;let on=false,tok=0,pause=0;
+ const bub=document.createElement('div');bub.className='gbub';bub.hidden=true;bub.innerHTML='<span class="gav">🤖</span><div class="gtx"></div><button class="gsn"></button><button class="gx" title="Yopish">✕</button>';w.appendChild(bub);
+ const tx=bub.querySelector('.gtx'),sn=bub.querySelector('.gsn'),snU=()=>{sn.textContent=MGS.on?'🔊':'🔇'};snU();
+ const rob=L.marker(m.getCenter(),{icon:L.divIcon({className:'grb',html:'<span>🤖</span>',iconSize:[0,0]}),interactive:false,keyboard:false,zIndexOffset:2000});
+ sn.onclick=()=>{MGS.on=!MGS.on;try{localStorage.setItem('mgsnd',MGS.on?'1':'0')}catch(e){}if(!MGS.on)try{speechSynthesis.cancel()}catch(e){}snU();mgSndUI()};
+ function halt(){tok++;on=false;bub.hidden=true;try{speechSynthesis.cancel()}catch(e){}if(rob._map)rob.remove();m.stop()}
+ bub.querySelector('.gx').onclick=()=>{halt();pause=1e15};
+ const glide=(la,lo,ms,t)=>new Promise(r=>{const a=rob.getLatLng(),t0=performance.now();(function f(n){if(t!==tok)return r();const u=Math.min(1,(n-t0)/ms),e=u*u*(3-2*u);rob.setLatLng([a.lat+(la-a.lat)*e,a.lng+(lo-a.lng)*e]);u<1?requestAnimationFrame(f):r()})(t0)});
+ async function say(s,t){tx.textContent='';const sp=gSpeak(s);for(let i=1;i<=s.length&&t===tok;i++){tx.textContent=s.slice(0,i);await sleep(30)}await sp;if(t===tok)await sleep(600)}
+ async function run(){on=true;const t=++tok;rob.setLatLng(m.getCenter()).addTo(m);bub.hidden=false;snU();
+  while(t===tok){
+   await say(c.intro,t);
+   for(const g of GREG){if(t!==tok)return;const s=c.text(g[0],g[1],g[2]);if(!s)continue;
+    const z=Math.max(m.getMinZoom(),/Qoraq/.test(g[0])?6.25:/shahri/.test(g[0])?9:7.25);
+    m.flyTo([g[1],g[2]],z,{duration:1.8});await glide(g[1],g[2],1800,t);await say(s,t)}
+   if(t!==tok)return;m.flyToBounds(BOUNDS,{duration:1.6});await sleep(2200)}}
+ m.on('popupopen',()=>halt());
+ ['pointerdown','wheel','touchstart'].forEach(e=>el.addEventListener(e,ev=>{if(ev.type==='touchstart'&&ev.touches.length<2)return;if(on)halt();pause=Date.now()+20000},{passive:true}));
+ setInterval(()=>{const r=w.getBoundingClientRect(),vis=r.bottom>80&&r.top<innerHeight-80&&!document.hidden;
+  if(on&&!vis)return halt();
+  if(!on&&vis&&c.ready()&&!m._po&&Date.now()>pause)run()},1500)}
+function mkPopFix(m,id){const el=$(id);let pp=null;
+ const fitP=()=>{if(!pp||!pp._container)return;const need=pp._container.offsetHeight+130;if(el.offsetHeight<need){el.style.height=need+'px';m.invalidateSize({pan:false})}pp.update()};
+ m.on('popupopen',e=>{pp=e.popup;m._po=1;m.setMaxBounds(null);m.options.maxBoundsViscosity=0;setTimeout(fitP,60);setTimeout(fitP,700)});
+ m.on('popupclose',()=>{m._po=0;pp=null;setTimeout(()=>{if(m._po)return;el.style.height='';m.invalidateSize({pan:false});m.options.maxBoundsViscosity=1;m.setMaxBounds(BOUNDS)},80)});
+ const inf=$(id==='map'?'info':'tinfo');if(window.ResizeObserver)new ResizeObserver(()=>{if(m._po)fitP()}).observe(inf)}
+mkGuide({m:map,id:'map',ready:()=>!!D&&$('ld').hidden,intro:'Salom! Men Meteo-botman. Viloyatlarni aylanib, yog‘in prognozini aytib beraman. Aniq joy uchun xaritani bosing yoki lokatsiyani yoqing.',
+ text:(n,la,lo)=>{const per=sample(la,lo);if(!per)return null;const md=stats(per).med;let s=0,p=-1;for(let k=K0;k<NF;k++){const v=md[k];if(isNaN(v))continue;s+=v;if(p<0||v>md[p])p=k}
+  if(p<0||s<.3||md[p]<.1)return n+': yaqin kunlarda sezilarli yog‘in kutilmayapti.';
+  let ty='';try{const sf=mgSnowFrac(la,lo,null);ty=sf?mgTypeOf(sf[p]):''}catch(e){}
+  return n+': yaqin 3 kunda taxminan '+fmtMm(s)+' mm yog‘in kutilmoqda'+(ty?' ('+ty+')':'')+'. Eng kuchlisi '+gT(base0(),p)+' atrofida, '+fmtMm(md[p])+' mm.'}});
 </script>
 <script>
 // ================= HARORAT XARITASI (2-xarita) — yog‘in kodiga bog‘liq emas =================
@@ -1497,6 +1541,10 @@ async function checkT(){
 setInterval(checkT,5*60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkT()});
 addEventListener('resize',()=>{if(pt2)refreshT()});
+mkGuide({m:m2,id:'map2',ready:()=>!!T&&$('ld2').hidden,intro:'Salom! Men Meteo-botman. Viloyatlarni aylanib, qayerda qanday harorat kutilayotganini aytib beraman. Aniq joy uchun xaritani bosing yoki lokatsiyani yoqing.',
+ text:(n,la,lo)=>{const per=sampleT(la,lo);if(!per)return null;const md=statsT(per).med;let a=-1,b=-1;for(let k=K0T;k<NF;k++){const v=md[k];if(isNaN(v))continue;if(a<0||v>md[a])a=k;if(b<0||v<md[b])b=k}
+  if(a<0)return null;const dg=v=>{const r=Math.round(v);return r<0?'minus '+(-r)+' daraja':r+' daraja'};
+  return n+': harorat '+dg(md[b])+'dan '+dg(md[a])+'gacha o‘zgaradi. Eng issig‘i '+gT(tb0(),a)+' da, '+dg(md[a])+'; eng sovug‘i '+gT(tb0(),b)+' da, '+dg(md[b])+'.'}});
 initT();
 })();
 
@@ -1507,8 +1555,8 @@ if(L.Browser.mobile)document.querySelectorAll('.mapw').forEach(w=>{const h=w.que
 
 // O‘zbekiston to‘liq ko‘rinishi: foydalanuvchi xaritaga tegmaguncha o‘lcham o‘zgarsa qayta moslanadi
 const UZB=[[36.9,55.6],[45.9,73.6]];
-[[map,'map'],[m2,'map2']].forEach(([m,id])=>{const el=document.getElementById(id);let touched=false;
- const fit=()=>{if(touched)return;const z=m.getSize();if(z.x>60&&z.y>60){m.invalidateSize();m.setMaxBounds(null);m.setMinZoom(0);m.fitBounds(BOUNDS,{padding:[0,0],animate:false});m.setMinZoom(m.getZoom());m.options.maxBoundsViscosity=1;m.setMaxBounds(BOUNDS)}};
+[[map,'map'],[m2,'map2']].forEach(([m,id])=>{mkPopFix(m,id);const el=document.getElementById(id);let touched=false;
+ const fit=()=>{if(touched||m._po)return;const z=m.getSize();if(z.x>60&&z.y>60){m.invalidateSize();m.setMaxBounds(null);m.setMinZoom(0);m.fitBounds(BOUNDS,{padding:[0,0],animate:false});m.setMinZoom(m.getZoom());m.options.maxBoundsViscosity=1;m.setMaxBounds(BOUNDS)}};
  ['pointerdown','touchstart','wheel','keydown'].forEach(ev=>el.addEventListener(ev,()=>{touched=true},{passive:true,once:true}));
  if(window.ResizeObserver)new ResizeObserver(fit).observe(el);
  fit();[150,500,1200,2500].forEach(t=>setTimeout(fit,t));window.addEventListener('load',fit);window.addEventListener('resize',fit);window.addEventListener('orientationchange',()=>setTimeout(fit,300))});
